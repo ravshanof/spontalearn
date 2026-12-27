@@ -125,7 +125,7 @@ async function start() {
 }
 
 el('play').onclick = () => {
-  new Audio('audio/' + phrases[current].id + '.mp3').play().catch((e) => { el('status').textContent = String(e); });
+  new Audio('../../content/audio/' + phrases[current].id + '.mp3').play().catch((e) => { el('status').textContent = String(e); });
 };
 
 el('record').onclick = async () => {

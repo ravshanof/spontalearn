@@ -1,0 +1,71 @@
+/* Mobile-only, one-handed, audio-first. No desktop layout. */
+:root {
+  color-scheme: light dark;
+  --bg: #f6f7f5;
+  --fg: #16211e;
+  --muted: #5b6b66;
+  --card: #ffffff;
+  --accent: #0f766e;
+  --accent-fg: #ffffff;
+  --line: #dde3e0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101614;
+    --fg: #eaf1ee;
+    --muted: #9db0aa;
+    --card: #182220;
+    --accent: #2bb3a3;
+    --accent-fg: #06201c;
+    --line: #273531;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
+body {
+  font: 17px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  padding: max(14px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+}
+#app {
+  max-width: 28rem;
+  min-height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.top { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); font-size: .95rem; }
+.deck { font-weight: 600; color: var(--fg); }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 34vh;
+  justify-content: center;
+}
+.card .en { margin: 0; font-size: 1.7rem; font-weight: 700; line-height: 1.25; }
+.card .uz { margin: 0; color: var(--muted); font-size: 1.05rem; }
+.verdict { min-height: 2.2rem; font-size: 1.15rem; font-weight: 600; }
+.status { color: var(--muted); }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.btn {
+  font: inherit;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--fg);
+  border-radius: 16px;
+  padding: 16px 12px;
+  min-height: 56px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.btn.ghost { background: transparent; }
+.btn:disabled { opacity: .4; }
+.btn:active:not(:disabled) { transform: translateY(1px); }
