@@ -1,0 +1,16 @@
+{
+  "deck": "clinic",
+  "title_uz": "Klinikada",
+  "phrases": [
+    { "id": "good-morning", "en": "Good morning.", "uz": "Xayrli tong." },
+    { "id": "baby-fever", "en": "My baby has a fever.", "uz": "Bolamning isitmasi bor." },
+    { "id": "he-is-coughing", "en": "He is coughing.", "uz": "U yötalmoqda." },
+    { "id": "need-doctor", "en": "I need a doctor.", "uz": "Menga şifokor kerak." },
+    { "id": "where-pharmacy", "en": "Where is the pharmacy?", "uz": "Dorixona qayerda?" },
+    { "id": "how-much", "en": "How much is this?", "uz": "Bu qancha turadi?" },
+    { "id": "have-appointment", "en": "We have an appointment.", "uz": "Bizda qabul bor." },
+    { "id": "please-help", "en": "Please help me.", "uz": "Iltimos, menga yordam bering." },
+    { "id": "baby-in-pain", "en": "The baby is in pain.", "uz": "Bolamning bir yeri oğriyapti." },
+    { "id": "thank-you", "en": "Thank you.", "uz": "Rahmat." }
+  ]
+}

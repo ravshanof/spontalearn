@@ -1,2 +1,7 @@
 target/
 node_modules/
+.venv/
+emsdk/
+prototype/pronunciada-browser/
+prototype/pronunciada-browser.zip
+prototype/node_modules/
