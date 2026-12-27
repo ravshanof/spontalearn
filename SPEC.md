@@ -83,6 +83,19 @@ projects/spontalearn/
   for the options compared, `module-pronunciation-check` for how a recording
   becomes a verdict, and `task-client-stack` for how the scorer is linked into
   the app's WASM.
+- **Where JavaScript exists, and why.** WebAssembly cannot instantiate itself
+  or reach the DOM, microphone, storage, or network; every WASM app ships a JS
+  host. The complete JS in `dist/` is: `app.js` (Emscripten loader emitted for
+  our C++ module), `glue.js` (boots it, mic capture/decoding, audio playback,
+  storage, event routing to C++), `worker.js` (runs the Pronunciada WASM scorer
+  off the UI thread), `sw.js` (cache-first transport worker),
+  `pronunciada/pronunciada-wasm-main.js` + `pronunciada.js` (Pronunciada's own
+  Emscripten loader and 12 KB call wrapper around its WASM scorer), and
+  `pronunciada/ort/*.mjs` (onnxruntime-web's threaded runtime, used only to run
+  the speech model on 4 threads). None of them holds app state, screens or the
+  verdict — those live in `app/src/main.cpp`. The `.mjs` ORT runtime is the
+  only piece doing real work in JS rather than hosting WASM; dropping it means
+  single-thread scoring and removing the `ort/` folder.
 - **Encouraging feedback, never a percentage.** The raw score is internal. The
   learner sees one of a few states ("good", "close — try again") and at most the
   word or sound to retry. The thresholds live in one place in the app.
