@@ -41,6 +41,7 @@ struct Phrase {
 };
 
 std::vector<Phrase> phrases_;
+std::vector<bool> mastered_;
 std::string deck_title_ = "Klinikada";
 int index_ = 0;
 bool recording_ = false;
@@ -74,15 +75,49 @@ void clear_verdict() {
   pointer_omitted_ = false;
 }
 
+int mastered_count() {
+  int n = 0;
+  for (bool m : mastered_) n += m ? 1 : 0;
+  return n;
+}
+
+// Progress lives on the device (localStorage, reached through glue.js).
+void load_progress() {
+  mastered_.assign(phrases_.size(), false);
+  val sp = val::global("spontalearn");
+  if (sp.isUndefined()) return;
+  std::string saved = sp.call<std::string>("loadProgress");
+  try {
+    json ids = json::parse(saved.empty() ? "[]" : saved);
+    if (!ids.is_array()) return;
+    for (const auto& id : ids) {
+      if (!id.is_string()) continue;
+      std::string s = id.get<std::string>();
+      for (size_t i = 0; i < phrases_.size(); i++)
+        if (phrases_[i].id == s) mastered_[i] = true;
+    }
+  } catch (...) {
+  }
+}
+
+void save_progress() {
+  json ids = json::array();
+  for (size_t i = 0; i < phrases_.size(); i++)
+    if (mastered_[i]) ids.push_back(phrases_[i].id);
+  val sp = val::global("spontalearn");
+  if (!sp.isUndefined()) sp.call<void>("saveProgress", ids.dump());
+}
+
 void render() {
   std::string html;
   if (phrases_.empty()) {
     html = "<p class=\"status\">" + esc(flash_.empty() ? "Yuklanmoqda…" : flash_) + "</p>";
   } else {
     const Phrase& p = phrases_[index_];
+    bool is_mastered = index_ < static_cast<int>(mastered_.size()) && mastered_[index_];
     html += "<header class=\"top\"><span class=\"deck\">" + esc(deck_title_) +
             "</span><span class=\"counter\">" + std::to_string(index_ + 1) + " / " +
-            std::to_string(phrases_.size()) + "</span></header>";
+            std::to_string(phrases_.size()) + (is_mastered ? " · ✓" : "") + "</span></header>";
     html += "<main class=\"card\"><p class=\"en\">" + esc(p.en) + "</p><p class=\"uz\">" +
             esc(p.uz) + "</p></main>";
 
@@ -122,6 +157,8 @@ void render() {
             std::string(index_ + 1 == static_cast<int>(phrases_.size()) ? " disabled" : "") +
             ">Keyingi</button>";
     html += "</nav>";
+    html += "<p class=\"progress\">Oʼzlashtirildi: " + std::to_string(mastered_count()) +
+            " / " + std::to_string(phrases_.size()) + "</p>";
   }
   val document = val::global("document");
   document.call<val>("getElementById", std::string("app")).set("innerHTML", html);
@@ -163,6 +200,10 @@ void judge(const json& result, double seconds) {
   }
   if (!worst || worst_prob >= kPassThreshold) {
     kind_ = Kind::Good;
+    if (index_ < static_cast<int>(mastered_.size()) && !mastered_[index_]) {
+      mastered_[index_] = true;
+      save_progress();
+    }
     return;
   }
   kind_ = Kind::Close;
@@ -207,6 +248,7 @@ EMSCRIPTEN_KEEPALIVE void sp_set_deck(const char* tsv) {
   scoring_ = false;
   flash_.clear();
   clear_verdict();
+  load_progress();
   render();
 }
 

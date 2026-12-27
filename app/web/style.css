@@ -70,3 +70,4 @@ body {
 .btn.ghost { background: transparent; }
 .btn:disabled { opacity: .4; }
 .btn:active:not(:disabled) { transform: translateY(1px); }
+.progress { margin: 0; color: var(--muted); font-size: .9rem; text-align: center; }

@@ -102,6 +102,19 @@
         r.stop();
       }
     },
+    // Progress lives on the device; C++ owns what is mastered, this stores it.
+    loadProgress() {
+      try {
+        return localStorage.getItem("spontalearn:progress") || "[]";
+      } catch (e) {
+        return "[]";
+      }
+    },
+    saveProgress(json) {
+      try {
+        localStorage.setItem("spontalearn:progress", json);
+      } catch (e) {}
+    },
     // Called from C++ after a recording: score the last samples for this phrase.
     async score(id) {
       try {
