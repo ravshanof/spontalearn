@@ -17,8 +17,10 @@ phrases from memory, spaces reviews over days, and steps difficulty up.
 
 - **Home.** Deck name, current level (1–3), mastered count, streak, and one
   primary button "Bugungi mashq" with the number of cards waiting. When nothing
-  is due and nothing new is unlocked, the button is replaced by a calm
-  "Ertaga davom etamiz" line and the next due day.
+  is due and nothing new is unlocked, a calm "Bugun tayyor — ertaga davom
+  etamiz" line offers "Yana mashq qilish": a free-practice session of up to
+  five unlocked phrases that changes no scheduling state and does not touch the
+  streak.
 - **Card.** One phrase per screen (see Card modes).
 - **Summary.** After the last card of a session: gentle celebration, cards
   passed, streak, and a button back home.
@@ -34,6 +36,9 @@ phrases from memory, spaces reviews over days, and steps difficulty up.
   visible; English is hidden behind "Inglizcha ayting". She says it from
   memory and is checked. After the verdict the English is revealed and can be
   played. On "close" the audio plays automatically for the retry.
+- **Free practice.** From home when no scheduled cards are waiting:
+  pick up to five phrases at the current level (earliest due first); verdicts
+  still show feedback, but stage, due, streak and totals do not change.
 - **Hint drop.** After two consecutive "close" verdicts a phrase's next card is
   a learn card again (text and audio first), then it returns to recall.
 

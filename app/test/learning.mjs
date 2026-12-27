@@ -34,6 +34,17 @@ try {
   }
   console.log("session + SRS pass ok");
 
+  // Same day: home offers free practice instead of dead-ending.
+  await t.page.click('[data-action="home"]');
+  await t.page.waitForSelector(".home");
+  let h0 = await t.pageState();
+  if (!h0.text.includes("Yana mashq qilish") || h0.text.includes("Bugungi mashq")) throw new Error("same-day home wrong: " + h0.text);
+  await t.page.click('[data-action="practice"]');
+  await t.page.waitForSelector(".card");
+  await t.page.click('[data-action="home"]');
+  await t.page.waitForSelector(".home");
+  console.log("free practice ok");
+
   // Next day: due cards are recall cards (Uzbek only, English hidden).
   await t.setDayOffset(1);
   await t.goto();

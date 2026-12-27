@@ -77,6 +77,7 @@ int qpos_ = 0;
 std::vector<bool> retried_;   // phrase already requeued once this session
 int session_good_ = 0;
 int session_cards_ = 0;
+bool practice_ = false;   // free practice ("Yana mashq qilish"): no SRS/streak changes
 
 // Card / check state.
 bool recording_ = false;
@@ -195,7 +196,7 @@ void load_state() {
         for (size_t i = 0; i < phrases_.size(); i++)
           if (phrases_[i].id == id.get<std::string>()) {
             prog_[i].stage = 1;
-            prog_[i].due = js_today() + 1;
+            prog_[i].due = js_today();
           }
       }
       return;
@@ -265,6 +266,7 @@ void reset_card_ui() {
 
 void build_session() {
   int today = js_today();
+  practice_ = false;
   queue_.clear();
   std::vector<int> due;
   for (size_t i = 0; i < phrases_.size(); i++)
@@ -278,6 +280,29 @@ void build_session() {
   for (size_t i = 0; i < phrases_.size() && static_cast<int>(queue_.size()) < kSessionSize; i++) {
     if (prog_[i].stage == 0 && phrases_[i].level <= deck_level_)
       queue_.push_back(static_cast<int>(i));
+  }
+  retried_.assign(phrases_.size(), false);
+  qpos_ = 0;
+  session_good_ = 0;
+  session_cards_ = 0;
+  reset_card_ui();
+}
+
+void build_practice() {
+  practice_ = true;
+  queue_.clear();
+  std::vector<int> pool;
+  for (size_t i = 0; i < phrases_.size(); i++) {
+    if (phrases_[i].level <= deck_level_) pool.push_back(static_cast<int>(i));
+  }
+  std::stable_sort(pool.begin(), pool.end(), [](int a, int b) { return false; });
+  // Earliest due first (and new ones last), so practice follows the plan.
+  std::sort(pool.begin(), pool.end(), [](int a, int b) {
+    return prog_[a].due < prog_[b].due;
+  });
+  for (int i : pool) {
+    if (static_cast<int>(queue_.size()) >= kSessionSize) break;
+    queue_.push_back(i);
   }
   retried_.assign(phrases_.size(), false);
   qpos_ = 0;
@@ -328,10 +353,8 @@ void render_home(std::string& html) {
     html += "<p class=\"due-line\">Bugungi mashq: " + std::to_string(want) + " ta ibora</p>";
     html += "<button class=\"btn primary big\" data-action=\"start\">Bugungi mashq</button>";
   } else {
-    int nd = next_due_day();
-    html += "<p class=\"due-line calm\">" +
-            std::string(nd >= 0 ? "Bugun tayyor — ertaga davom etamiz" : "Hammasi tayyor!") +
-            "</p>";
+    html += "<p class=\"due-line calm\">Bugun tayyor — ertaga davom etamiz</p>";
+    html += "<button class=\"btn big\" data-action=\"practice\">Yana mashq qilish</button>";
   }
   html += "<button class=\"btn ghost\" data-action=\"profile\">Profil</button>";
   html += "</section>";
@@ -456,8 +479,8 @@ void render_summary(std::string& html) {
   html += "<div class=\"confetti\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i><i></i>"
           "<i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>";
   html += "<h2 class=\"cheer\">" + std::string(cheer) + "</h2>";
-  html += "<p class=\"summary-line\">Bu mashqda: " + std::to_string(session_good_) +
-          " ta ibora — yaxshi</p>";
+  html += "<p class=\"summary-line\">" + std::string(practice_ ? "Erkin mashq: " : "Bu mashqda: ") +
+          std::to_string(session_good_) + " ta ibora — yaxshi</p>";
   html += "<p class=\"streak-big\">🔥 " + std::to_string(streak_) + " kun</p>";
   if (streak_ == 3 || streak_ == 7 || streak_ == 14 || streak_ == 30) {
     html += "<p class=\"milestone\">Seriya: " + std::to_string(streak_) + " kun! Ajoyib davom!</p>";
@@ -536,6 +559,15 @@ void judge(const json& result, double seconds) {
 // A Good or Close verdict updates the phrase's spaced-repetition state.
 void apply_verdict(int i) {
   int today = js_today();
+  if (practice_) {
+    if (kind_ == Kind::Good) {
+      session_good_++;
+      js_vibrate(1);
+    } else if (kind_ == Kind::Close || kind_ == Kind::NotHeard) {
+      js_vibrate(2);
+    }
+    return;
+  }
   Prog& p = prog_[i];
   if (kind_ == Kind::Good) {
     bool was_retry = retried_[i];
@@ -569,7 +601,7 @@ void apply_verdict(int i) {
 
 void complete_session() {
   int today = js_today();
-  if (session_good_ > 0) {
+  if (!practice_ && session_good_ > 0) {
     if (last_day_ == today) {
       // already counted today
     } else if (last_day_ == today - 1) {
@@ -649,6 +681,12 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
   }
   if (a == "start") {
     build_session();
+    if (!queue_.empty()) screen_ = Screen::Card;
+    render();
+    return;
+  }
+  if (a == "practice") {
+    build_practice();
     if (!queue_.empty()) screen_ = Screen::Card;
     render();
     return;

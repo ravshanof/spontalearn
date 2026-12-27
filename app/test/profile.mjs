@@ -52,8 +52,15 @@ try {
   const home2 = await t.pageState();
   if (!home2.text.includes("Salom, Oydin opa!")) throw new Error("renamed greeting missing: " + home2.text);
 
+  // Old (v1) array progress migrates to due today, not a dead home.
+  await t.page.evaluate(() => localStorage.setItem("spontalearn:progress", JSON.stringify(["good-morning", "need-doctor"])));
+  await t.goto();
+  await t.waitScorer();
+  const migrated = await t.pageState();
+  if (!migrated.text.includes("Bugungi mashq: 4 ta ibora")) throw new Error("legacy progress did not migrate to due today (2 due + 2 new): " + migrated.text);
+
   if (t.errors.length) throw new Error("page errors: " + t.errors.join("; "));
-  console.log("profile ok: level-up, hint drop, stars, stats, editable name");
+  console.log("profile ok: level-up, hint drop, stars, stats, editable name, v1 migration");
 } finally {
   await t.close();
 }
