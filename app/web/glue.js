@@ -1,58 +1,187 @@
-// Thin JavaScript glue for Spontalearn (cards 47-48 + worker perf fix).
+// Thin JavaScript glue for Spontalearn.
 //
-// This file only does what WebAssembly cannot do itself: boot the modules,
-// fetch static assets, reach the microphone and audio playback, and route UI
-// clicks and recordings back to C++. State, screens and the verdict live in
-// main.cpp. The pronunciation model runs in worker.js so the UI stays responsive.
+// Only what WebAssembly cannot do itself: boot the modules, fetch static
+// assets, reach the microphone and audio playback, route UI events to C++,
+// provide the local day, storage and vibration. State, screens, scheduling and
+// the verdict live in main.cpp. The pronunciation model normally runs in
+// worker.js; if the worker cannot start or fails, the same WASM scorer is
+// loaded on the main thread as a fallback.
 "use strict";
 
 (function () {
   const app = document.getElementById("app");
   let mod = null;
-  const targets = new Map();   // phrase id -> Pronunciada target object
+  const targets = new Map();
   let lastSamples = null;
 
-  // ---- worker: pronunciation scorer off the UI thread ----------------------
+  // ---- scorer state ---------------------------------------------------------
   let worker = null;
   let workerReady = false;
-  let workerReported = false;
-  let seq = 0;
-  const pending = new Map();
+  let fallbackScorer = null;
+  let fallbackTried = false;
+  let scorerIsReady = false;
+  let pendingProgress = "";
+  let pendingError = null;
+  let progressAt = 0;
+  let watchdog = null;
 
-  function reportReady(threads) {
-    workerReported = true;
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error("cannot load " + src));
+      document.head.appendChild(s);
+    });
+  }
+
+  function reportProgress(text) {
+    pendingProgress = text;
+    const now = Date.now();
+    if (mod && now - progressAt > 150) {
+      progressAt = now;
+      mod.ccall("sp_set_scorer_progress", null, ["string"], [text]);
+    }
+  }
+
+  function markReady(threads) {
+    scorerIsReady = true;
+    pendingError = null;
     document.documentElement.dataset.scorer = "ready";
     document.documentElement.dataset.threads = String(threads);
     if (mod) mod.ccall("sp_set_scorer_ready", null, ["number"], [threads]);
   }
 
+  function reportScorerError(reason) {
+    document.documentElement.dataset.scorer = "failed";
+    pendingError = String(reason || "xato");
+    if (mod) mod.ccall("sp_set_scorer_error", null, ["string"], [pendingError]);
+  }
+
+  function stopWorker() {
+    if (worker) {
+      try { worker.terminate(); } catch (e) {}
+      worker = null;
+    }
+    workerReady = false;
+    clearTimeout(watchdog);
+  }
+
+  function failAndFallback(reason) {
+    stopWorker();
+    if (!fallbackTried) startFallback(String(reason));
+    else reportScorerError(reason);
+  }
+
+  function armWatchdog() {
+    clearTimeout(watchdog);
+    watchdog = setTimeout(() => {
+      if (!scorerIsReady) failAndFallback("worker timeout");
+    }, 25000);
+  }
+
   function startWorker() {
+    stopWorker();
+    document.documentElement.dataset.scorer = "loading";
     try {
       worker = new Worker("worker.js");
     } catch (e) {
-      document.documentElement.dataset.scorer = "failed";
+      failAndFallback(String(e));
       return;
     }
+    armWatchdog();
     worker.onmessage = (e) => {
       const m = e.data;
-      if (m.type === "ready") {
+      armWatchdog();
+      if (m.type === "progress") {
+        reportProgress(m.text);
+      } else if (m.type === "ready") {
         workerReady = true;
-        reportReady(m.threads);
+        clearTimeout(watchdog);
+        markReady(m.threads || 1);
       } else if (m.type === "result") {
-        pending.delete(m.id);
         if (mod) mod.ccall("sp_on_result", null, ["string", "number"], [m.result, m.seconds]);
-      } else if (m.type === "error" || m.type === "fatal") {
-        if (m.id !== undefined) pending.delete(m.id);
-        document.documentElement.dataset.scorer = "failed";
+      } else if (m.type === "error") {
         if (mod) mod.ccall("sp_set_error", null, ["string"], ["Tekshirib boʼlmadi — yana bir bor"]);
+      } else if (m.type === "fatal") {
+        failAndFallback(m.message);
       }
     };
-    worker.onerror = () => {
-      document.documentElement.dataset.scorer = "failed";
-      if (mod) mod.ccall("sp_set_error", null, ["string"], ["Tekshirib boʼlmadi — yana bir bor"]);
-    };
+    worker.onerror = (e) => failAndFallback("worker error: " + ((e && e.message) || ""));
   }
 
+  // Main-thread fallback: same WASM scorer, loaded in the page.
+  async function fetchCachedMain(url, label) {
+    const abs = new URL(url, location.href).href;
+    let cache = null;
+    try {
+      cache = await caches.open(window.SPONTALEARN_CACHE || "spontalearn");
+      const hit = await cache.match(abs);
+      if (hit) {
+        const b = new Uint8Array(await hit.arrayBuffer());
+        reportProgress(label + " (kesh)");
+        return b;
+      }
+    } catch (e) {
+      cache = null;
+    }
+    const res = await fetch(url, { cache: "reload" });
+    if (!res.ok) throw new Error("cannot fetch " + url + ": " + res.status);
+    const total = Number(res.headers.get("content-length")) || 0;
+    const reader = res.body.getReader();
+    const parts = [];
+    let got = 0, last = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      got += value.length;
+      if (got - last >= 524288) {
+        last = got;
+        reportProgress(total ? label + " " + Math.round((100 * got) / total) + "%" : label + " " + Math.round(got / 1048576) + " MB");
+      }
+    }
+    const bytes = new Uint8Array(got);
+    let at = 0;
+    for (const p of parts) { bytes.set(p, at); at += p.length; }
+    if (cache) {
+      try {
+        await cache.put(abs, new Response(bytes.slice(), {
+          headers: {
+            "content-type": res.headers.get("content-type") || "application/octet-stream",
+            "content-length": String(bytes.length),
+          },
+        }));
+      } catch (e) {}
+    }
+    return bytes;
+  }
+
+  async function startFallback(reason) {
+    fallbackTried = true;
+    try {
+      reportProgress("zaxira rejimi");
+      const wasmBytes = await fetchCachedMain("pronunciada/pronunciada-wasm-main.wasm", "tekshiruv");
+      const model = await fetchCachedMain("pronunciada/models/model.onnx", "model");
+      const bundle = await fetchCachedMain("pronunciada/models/pronunciada-en.bin", "til fayli");
+      await loadScript("pronunciada/pronunciada.js");
+      await new Promise((resolve, reject) => {
+        window.Module = {
+          wasmBinary: wasmBytes,
+          locateFile: (p) => new URL("pronunciada/" + p, location.href).href,
+          onRuntimeInitialized: resolve,
+          onAbort: reject,
+        };
+        loadScript("pronunciada/pronunciada-wasm-main.js").catch(reject);
+      });
+      fallbackScorer = createPronunciationScorer(window.Module, model, bundle);
+      markReady(1);
+    } catch (e) {
+      reportScorerError(String(reason) + " / " + String(e));
+    }
+  }
+
+  // ---- microphone -----------------------------------------------------------
   async function decodeTo16k(arrayBuffer) {
     const ctx = new AudioContext();
     const audio = await ctx.decodeAudioData(arrayBuffer).finally(() => ctx.close());
@@ -112,21 +241,13 @@
     },
     // Progress lives on the device; C++ owns what is mastered, this stores it.
     loadProgress() {
-      try {
-        return localStorage.getItem("spontalearn:progress") || "[]";
-      } catch (e) {
-        return "[]";
-      }
+      try { return localStorage.getItem("spontalearn:progress") || "[]"; } catch (e) { return "[]"; }
     },
     saveProgress(json) {
-      try {
-        localStorage.setItem("spontalearn:progress", json);
-      } catch (e) {}
+      try { localStorage.setItem("spontalearn:progress", json); } catch (e) {}
     },
     copy(text) {
-      try {
-        navigator.clipboard.writeText(text);
-      } catch (e) {}
+      try { navigator.clipboard.writeText(text); } catch (e) {}
     },
     // Local day number, used by C++ for spacing and the streak.
     today() {
@@ -143,24 +264,47 @@
     // Called from C++ after a recording: score the last samples for this phrase.
     score(id) {
       const target = targets.get(id);
-      if (!worker || !target || !lastSamples) {
+      if (!target || !lastSamples) {
         if (mod) mod.ccall("sp_set_error", null, ["string"], ["Tekshirib boʼlmadi — yana bir bor"]);
         return;
       }
-      const samples = lastSamples.buffer;
-      const seconds = samples.byteLength / 4 / 16000;
-      lastSamples = null;
-      const sid = ++seq;
-      pending.set(sid, true);
-      worker.postMessage(
-        { type: "score", id: sid, samples, target: JSON.stringify(target), strictness: 0.5, seconds },
-        [samples],
-      );
+      const seconds = lastSamples.length / 16000;
+      if (worker && workerReady) {
+        const buf = lastSamples.buffer;
+        lastSamples = null;
+        const sid = ++targetsSeq;
+        worker.postMessage(
+          { type: "score", id: sid, samples: buf, target: JSON.stringify(target), strictness: 0.5, seconds },
+          [buf],
+        );
+        return;
+      }
+      if (fallbackScorer) {
+        try {
+          const result = fallbackScorer.score(lastSamples, 16000, JSON.stringify(target), 0.5);
+          lastSamples = null;
+          mod.ccall("sp_on_result", null, ["string", "number"], [JSON.stringify(result), seconds]);
+        } catch (e) {
+          console.error(e);
+          if (mod) mod.ccall("sp_set_error", null, ["string"], ["Tekshirib boʼlmadi — yana bir bor"]);
+        }
+        return;
+      }
+      if (mod) mod.ccall("sp_set_error", null, ["string"], ["Tekshirib boʼlmadi — yana bir bor"]);
+    },
+    retryScorer() {
+      fallbackTried = false;
+      fallbackScorer = null;
+      pendingError = null;
+      pendingProgress = "";
+      document.documentElement.dataset.scorer = "loading";
+      startWorker();
     },
   };
+  let targetsSeq = 0;
 
   app.addEventListener("change", (e) => {
-    const el = e.target.closest("[data-field=\"name\"]");
+    const el = e.target.closest('[data-field="name"]');
     if (el && mod) mod.ccall("sp_set_name", null, ["string"], [el.value]);
   });
 
@@ -192,7 +336,9 @@
     mod = m;
     mod._sp_init();
     if (debug) mod.ccall("sp_set_debug", null, ["number"], [1]);
-    if (workerReported) reportReady(Number(document.documentElement.dataset.threads || 1));
+    if (scorerIsReady) markReady(Number(document.documentElement.dataset.threads || 1));
+    else if (pendingError) mod.ccall("sp_set_scorer_error", null, ["string"], [pendingError]);
+    else if (pendingProgress) mod.ccall("sp_set_scorer_progress", null, ["string"], [pendingProgress]);
     try {
       const [tsv, deck] = await Promise.all([
         fetch("phrases.tsv").then((r) => { if (!r.ok) throw new Error("phrases.tsv"); return r.text(); }),

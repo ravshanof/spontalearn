@@ -83,6 +83,8 @@ bool practice_ = false;   // free practice ("Yana mashq qilish"): no SRS/streak 
 bool recording_ = false;
 bool scoring_ = false;
 bool scorer_ready_ = false;
+std::string scorer_progress_;
+std::string scorer_error_;
 bool revealed_ = false;   // recall card: English shown after verdict
 bool debug_ = false;
 std::string last_raw_;
@@ -446,7 +448,17 @@ void render_card(std::string& html) {
           std::string(last ? "Tugatish" : "Keyingi") + "</button>";
   html += "</nav>";
 
-  if (!scorer_ready_) html += "<p class=\"status\">Tekshiruv tayyorlanmoqda…</p>";
+  if (!scorer_ready_) {
+    if (!scorer_error_.empty()) {
+      html += "<p class=\"status\">Tekshiruv yuklanmadi — qayta urinib koʼring</p>";
+      html += "<button class=\"btn\" data-action=\"retry_scorer\">Qayta urinish</button>";
+      if (debug_) html += "<p class=\"status\">" + esc(scorer_error_) + "</p>";
+    } else {
+      html += "<p class=\"status\">Tekshiruv tayyorlanmoqda…";
+      if (!scorer_progress_.empty()) html += " " + esc(scorer_progress_);
+      html += "</p>";
+    }
+  }
 
   if (debug_ && !last_raw_.empty()) {
     html += "<details class=\"debug\" open><summary>Debug (calibration)</summary><pre>";
@@ -628,6 +640,18 @@ EMSCRIPTEN_KEEPALIVE void sp_init() { render(); }
 EMSCRIPTEN_KEEPALIVE void sp_set_scorer_ready(int threads) {
   (void)threads;
   scorer_ready_ = true;
+  scorer_error_.clear();
+  scorer_progress_.clear();
+  render();
+}
+
+EMSCRIPTEN_KEEPALIVE void sp_set_scorer_progress(const char* text) {
+  scorer_progress_ = text ? text : "";
+  render();
+}
+
+EMSCRIPTEN_KEEPALIVE void sp_set_scorer_error(const char* message) {
+  scorer_error_ = message ? message : "xato";
   render();
 }
 
@@ -682,6 +706,14 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
   if (a == "start") {
     build_session();
     if (!queue_.empty()) screen_ = Screen::Card;
+    render();
+    return;
+  }
+  if (a == "retry_scorer") {
+    scorer_error_.clear();
+    scorer_progress_.clear();
+    val sp = val::global("spontalearn");
+    if (!sp.isUndefined()) sp.call<void>("retryScorer");
     render();
     return;
   }
