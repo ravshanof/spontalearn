@@ -12,6 +12,7 @@ parent: spontalearn-goal
 projects/spontalearn/
 ├── goal.md                          intent and scope   [goal-and-requirements]
 ├── SPEC.md                          this file          [architecture-design]
+├── module-pronunciation-check.md    recording -> verdict   [module-design]
 ├── task-pronunciation-research.md   model choice, settled          [task-spec, done]
 └── task-client-stack.md             first-slice stack proof        [task-spec, draft]
 ```
@@ -68,8 +69,9 @@ projects/spontalearn/
   (~13 MB), cached on the device after first load. Expected sound targets for
   every phrase are computed in Python at build time and shipped as JSON,
   because the WASM core does not read text. See `task-pronunciation-research`
-  for the options compared and `task-client-stack` for how the scorer is
-  linked into the app's WASM.
+  for the options compared, `module-pronunciation-check` for how a recording
+  becomes a verdict, and `task-client-stack` for how the scorer is linked into
+  the app's WASM.
 - **Encouraging feedback, never a percentage.** The raw score is internal. The
   learner sees one of a few states ("good", "close — try again") and at most the
   word or sound to retry. The thresholds live in one place in the app.
