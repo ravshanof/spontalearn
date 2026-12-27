@@ -57,3 +57,7 @@ entirely on the device.
   re-running the model) to calibrate on recordings of the first learner.
 - **One pointer per "close".** A beginner gets one word or one sound to fix,
   not a report.
+- **Calibration mode is hidden.** Opening the app with `?debug=1` adds a
+  debug block with the sentence/word/sound probabilities, completeness and a
+  "Copy JSON" button for the raw result; it is never shown in normal use.
+  `app/test/debug.mjs` proves no number leaks into the normal UI.

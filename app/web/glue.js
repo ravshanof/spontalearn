@@ -123,6 +123,11 @@
         localStorage.setItem("spontalearn:progress", json);
       } catch (e) {}
     },
+    copy(text) {
+      try {
+        navigator.clipboard.writeText(text);
+      } catch (e) {}
+    },
     // Called from C++ after a recording: score the last samples for this phrase.
     score(id) {
       const target = targets.get(id);
@@ -156,9 +161,11 @@
   }
 
   startWorker();
+  const debug = new URLSearchParams(location.search).get("debug") === "1";
   Spontalearn().then(async (m) => {
     mod = m;
     mod._sp_init();
+    if (debug) mod.ccall("sp_set_debug", null, ["number"], [1]);
     if (workerReported) reportReady(Number(document.documentElement.dataset.threads || 1));
     try {
       const [tsv, deck] = await Promise.all([

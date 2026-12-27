@@ -47,6 +47,8 @@ int index_ = 0;
 bool recording_ = false;
 bool scoring_ = false;
 bool scorer_ready_ = false;
+bool debug_ = false;
+std::string last_raw_;
 std::string flash_;
 
 Kind kind_ = Kind::None;
@@ -162,6 +164,30 @@ void render() {
     html += "<p class=\"progress\">Oʼzlashtirildi: " + std::to_string(mastered_count()) +
             " / " + std::to_string(phrases_.size()) + "</p>";
     if (!scorer_ready_) html += "<p class=\"status\">Tekshiruv tayyorlanmoqda…</p>";
+
+    if (debug_ && !last_raw_.empty()) {
+      html += "<details class=\"debug\" open><summary>Debug (calibration)</summary><pre>";
+      try {
+        json r = json::parse(last_raw_);
+        char buf[64];
+        std::snprintf(buf, sizeof(buf), "sentence %.3f  completeness %.2f\n",
+                      r.value("prob", 0.0), r.value("completeness", 0.0));
+        html += esc(buf);
+        for (const auto& w : r.value("words", json::array())) {
+          std::snprintf(buf, sizeof(buf), "%s %.3f%s\n", w.value("text", "").c_str(),
+                        w.value("prob", 0.0), w.value("omitted", false) ? " (omitted)" : "");
+          html += esc(buf);
+          for (const auto& ph : w.value("phones", json::array())) {
+            std::snprintf(buf, sizeof(buf), "   /%s/ %.2f\n", ph.value("ipa", "").c_str(),
+                          ph.value("prob", 0.0));
+            html += esc(buf);
+          }
+        }
+      } catch (...) {
+        html += esc(last_raw_);
+      }
+      html += "</pre><button class=\"btn ghost\" data-action=\"copy\">Copy JSON</button></details>";
+    }
   }
   val document = val::global("document");
   document.call<val>("getElementById", std::string("app")).set("innerHTML", html);
@@ -236,6 +262,13 @@ EMSCRIPTEN_KEEPALIVE void sp_set_scorer_ready(int threads) {
   render();
 }
 
+// Calibration aid: ?debug=1 shows the internal probabilities and lets the
+// owner copy the raw result. Never shown to the learner in normal use.
+EMSCRIPTEN_KEEPALIVE void sp_set_debug(int on) {
+  debug_ = on != 0;
+  render();
+}
+
 EMSCRIPTEN_KEEPALIVE void sp_set_deck(const char* tsv) {
   phrases_.clear();
   std::string text = tsv ? tsv : "";
@@ -256,6 +289,7 @@ EMSCRIPTEN_KEEPALIVE void sp_set_deck(const char* tsv) {
   recording_ = false;
   scoring_ = false;
   flash_.clear();
+  last_raw_.clear();
   clear_verdict();
   load_progress();
   render();
@@ -265,12 +299,16 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
   std::string a = action ? action : "";
   flash_.clear();
   if (phrases_.empty()) { render(); return; }
-  if (a == "play") {
+  if (a == "copy") {
+    val sp = val::global("spontalearn");
+    if (!sp.isUndefined()) sp.call<void>("copy", last_raw_);
+  } else if (a == "play") {
     val sp = val::global("spontalearn");
     if (!sp.isUndefined()) sp.call<void>("playAudio", phrases_[index_].id);
   } else if (a == "record") {
     recording_ = true;
     scoring_ = false;
+    last_raw_.clear();
     clear_verdict();
     render();
     js_call("startRecording");
@@ -283,6 +321,7 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
       index_++;
       recording_ = false;
       scoring_ = false;
+      last_raw_.clear();
       clear_verdict();
     }
   } else if (a == "prev") {
@@ -290,6 +329,7 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
       index_--;
       recording_ = false;
       scoring_ = false;
+      last_raw_.clear();
       clear_verdict();
     }
   }
@@ -318,6 +358,7 @@ EMSCRIPTEN_KEEPALIVE void sp_on_samples(const float* pcm, int n) {
 // Called by glue.js with Pronunciada's result JSON for the current phrase.
 EMSCRIPTEN_KEEPALIVE void sp_on_result(const char* result_json, double seconds) {
   scoring_ = false;
+  last_raw_ = result_json ? result_json : "";
   try {
     json result = json::parse(result_json ? result_json : "{}");
     if (result.contains("error")) {
