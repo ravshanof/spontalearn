@@ -22,7 +22,7 @@ em++ app/src/main.cpp \
   -sEXPORTED_RUNTIME_METHODS=ccall,HEAPF32,HEAPU8 \
   -o dist/app.js
 
-cp app/web/index.html app/web/style.css app/web/glue.js app/web/sw.js app/web/NOTICE.txt dist/
+cp app/web/index.html app/web/style.css app/web/glue.js app/web/worker.js app/web/sw.js app/web/NOTICE.txt dist/
 cp -r content/audio dist/audio
 
 # Pronunciada browser build (downloaded, see prototype/README):
@@ -31,12 +31,9 @@ P=prototype/pronunciada-browser
 mkdir -p dist/pronunciada/models
 cp "$P/pronunciada.js" "$P/pronunciada-wasm-main.js" "$P/pronunciada-wasm-main.wasm" dist/pronunciada/
 cp "$P/models/model.onnx" "$P/models/pronunciada-en.bin" dist/pronunciada/models/
+cp -r "$P/ort" dist/pronunciada/ort
 
-# Offline cache manifest: every file the app needs, relative to the site root.
-(cd dist && find . -type f ! -name cache-manifest.json ! -name cache-manifest.tmp \
-  | sed 's#^\./##' | LC_ALL=C sort \
-  | python3 -c 'import sys, json; print(json.dumps([l.strip() for l in sys.stdin], indent=1))' \
-  > cache-manifest.json)
+.venv/bin/python tools/make_manifest.py dist
 
 ls -lh dist | sed 's/^/  /'
 du -sh dist/pronunciada

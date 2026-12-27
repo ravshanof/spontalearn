@@ -32,14 +32,14 @@ const server = http.createServer((req, res) => {
   const rel = decodeURIComponent(url).replace(/^\/+/, "") || "index.html";
   const file = path.join(DIST, rel);
   if (!file.startsWith(DIST) || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
+  res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "content-length": fs.statSync(file).size, "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp", "cross-origin-resource-policy": "same-origin" });
   fs.createReadStream(file).pipe(res);
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const port = server.address().port;
 const URL_ = `http://127.0.0.1:${port}/index.html`;
 
-const browser = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome-stable", args: ["--no-sandbox", "--disable-gpu", "--autoplay-policy=no-user-gesture-required"] });
+const browser = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome-stable", protocolTimeout: 600000, args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--autoplay-policy=no-user-gesture-required"] });
 const page = await browser.newPage();
 await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const errors = [];
@@ -64,6 +64,7 @@ async function load(clear) {
     await page.reload({ waitUntil: "networkidle0" });
   }
   await page.waitForFunction(() => document.querySelector(".en") !== null, { timeout: 10000 });
+await page.waitForFunction(() => document.documentElement.dataset.scorer === "ready", { timeout: 240000 });
 }
 const state = () => page.evaluate(() => ({
   card: document.querySelector(".en")?.textContent,

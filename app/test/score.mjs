@@ -64,6 +64,7 @@ await page.evaluateOnNewDocument(() => {
 
 await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: "networkidle0" });
 await page.waitForFunction(() => document.querySelector(".en") !== null, { timeout: 10000 });
+await page.waitForFunction(() => document.documentElement.dataset.scorer === "ready", { timeout: 240000 });
 
 async function recordAndWait(file, expectedVerdict, timeout = 120000) {
   await page.evaluate(async (f) => { window.__recBytes = await (await fetch("/__test/" + f)).arrayBuffer(); }, file);

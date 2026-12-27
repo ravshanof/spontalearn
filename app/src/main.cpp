@@ -46,6 +46,7 @@ std::string deck_title_ = "Klinikada";
 int index_ = 0;
 bool recording_ = false;
 bool scoring_ = false;
+bool scorer_ready_ = false;
 std::string flash_;
 
 Kind kind_ = Kind::None;
@@ -146,7 +147,8 @@ void render() {
     if (recording_) {
       html += "<button class=\"btn primary\" data-action=\"stop\">Toʼxtatish</button>";
     } else {
-      html += "<button class=\"btn primary\" data-action=\"record\">Gapiring</button>";
+      html += "<button class=\"btn primary\" data-action=\"record\"" +
+              std::string(scorer_ready_ ? "" : " disabled") + ">Gapiring</button>";
     }
     html += "</div>";
 
@@ -159,6 +161,7 @@ void render() {
     html += "</nav>";
     html += "<p class=\"progress\">Oʼzlashtirildi: " + std::to_string(mastered_count()) +
             " / " + std::to_string(phrases_.size()) + "</p>";
+    if (!scorer_ready_) html += "<p class=\"status\">Tekshiruv tayyorlanmoqda…</p>";
   }
   val document = val::global("document");
   document.call<val>("getElementById", std::string("app")).set("innerHTML", html);
@@ -226,6 +229,12 @@ void judge(const json& result, double seconds) {
 extern "C" {
 
 EMSCRIPTEN_KEEPALIVE void sp_init() { render(); }
+
+EMSCRIPTEN_KEEPALIVE void sp_set_scorer_ready(int threads) {
+  (void)threads;
+  scorer_ready_ = true;
+  render();
+}
 
 EMSCRIPTEN_KEEPALIVE void sp_set_deck(const char* tsv) {
   phrases_.clear();

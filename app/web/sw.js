@@ -24,6 +24,7 @@ self.addEventListener("install", (event) => {
           headers: {
             "content-type": r.headers.get("content-type") || "application/octet-stream",
             "content-length": String(buf.byteLength),
+            "cross-origin-resource-policy": "same-origin",
           },
         }));
       }
@@ -47,6 +48,8 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // onnxruntime-web's threaded worker: handled by the browser directly (COEP).
+  if (url.pathname.includes("/pronunciada/ort/")) return;
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);

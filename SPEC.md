@@ -72,7 +72,14 @@ projects/spontalearn/
   model (`model.q4.scoring.onnx`), the `en` bundle (~14 MB) and the WASM module
   (~13 MB), cached on the device after first load. Expected sound targets for
   every phrase are computed in Python at build time and shipped as JSON,
-  because the WASM core does not read text. See `task-pronunciation-research`
+  because the WASM core does not read text. The scorer runs in a Web Worker
+  (`worker.js`) so the UI never blocks: the deck shows at once, the model loads
+  and scores in the background, and the record button stays disabled until the
+  worker is ready. `tools/serve.py` sends COOP/COEP headers so onnxruntime-web
+  can run the speech model on up to 4 threads; without isolation (or offline
+  when the ORT files are missing) it falls back to the single-thread core. The
+  model, bundle and scorer WASM are cached in Cache Storage by the worker; the
+  service worker precaches the rest. See `task-pronunciation-research`
   for the options compared, `module-pronunciation-check` for how a recording
   becomes a verdict, and `task-client-stack` for how the scorer is linked into
   the app's WASM.

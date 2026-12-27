@@ -9,7 +9,8 @@ tailnet `tail2c793.ts.net`). See `spontalearn-architecture`.
 ## How it runs
 
 - Static server: `tools/serve.py --port 8481 --dir dist`, bound to
-  `127.0.0.1:8481` (no backend, no logic; correct `application/wasm` type).
+  `127.0.0.1:8481` (no backend, no logic; correct `application/wasm` type and
+  COOP/COEP/CORP headers for threaded WASM scoring).
 - systemd user unit `spontalearn.service` (enabled, `Restart=on-failure`):
   `systemctl --user status spontalearn`.
 - Tailscale Serve publishes it tailnet-only:
@@ -35,4 +36,5 @@ node app/test/score.mjs         # good / close / not heard verdicts
 node app/test/progress.mjs      # mastered phrases survive reload
 node app/test/offline.mjs       # reload with network off, scoring offline
 node app/test/tailnet.mjs       # the published URL end-to-end
+node app/test/perf.mjs 4        # timings at 4x CPU throttle
 ```

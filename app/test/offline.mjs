@@ -20,7 +20,7 @@ const server = http.createServer((req, res) => {
   const rel = decodeURIComponent(req.url.split("?")[0]).replace(/^\/+/, "") || "index.html";
   const file = path.join(DIST, rel);
   if (!file.startsWith(DIST) || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "content-length": fs.statSync(file).size });
+  res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "content-length": fs.statSync(file).size, "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp", "cross-origin-resource-policy": "same-origin" });
   fs.createReadStream(file).pipe(res);
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -53,6 +53,7 @@ await page.evaluateOnNewDocument(() => {
 // First load, online: the service worker installs and caches the manifest.
 await page.goto(URL_, { waitUntil: "networkidle0" });
 await page.waitForFunction(() => document.querySelector(".en") !== null, { timeout: 10000 });
+await page.waitForFunction(() => document.documentElement.dataset.scorer === "ready", { timeout: 240000 });
 await page.evaluate(async () => { await navigator.serviceWorker.ready; return true; });
 await page.waitForFunction(() => navigator.serviceWorker.controller !== null, { timeout: 60000 });
 const cached = await page.evaluate(async () => {
@@ -67,6 +68,7 @@ await new Promise((r) => server.close(r));
 
 await page.reload({ waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => document.querySelector(".en")?.textContent === "Good morning.", { timeout: 15000 });
+await page.waitForFunction(() => document.documentElement.dataset.scorer === "ready", { timeout: 240000 });
 const offlineCard = await page.evaluate(async () => ({
   counter: document.querySelector(".counter")?.textContent,
   audio: (await fetch("audio/good-morning.mp3")).status,
@@ -90,7 +92,7 @@ await page.screenshot({ path: path.join(DIST, "offline.png") });
 console.log(JSON.stringify({ cached, manifestCount, offlineCard, offlineVerdict }, null, 2));
 await browser.close();
 
-if (cached !== manifestCount) throw new Error(`cached ${cached} of ${manifestCount} files`);
+if (cached !== manifestCount + 3) throw new Error(`cached ${cached}, expected ${manifestCount} precached + 3 by worker`);
 if (offlineCard.audio !== 200 || offlineCard.model !== 200) throw new Error("cached assets not served offline: " + JSON.stringify(offlineCard));
 if (offlineVerdict !== "Yaxshi!") throw new Error("offline scoring failed");
 if (errors.length) throw new Error("page errors: " + errors.join("; "));
