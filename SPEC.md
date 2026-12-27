@@ -75,11 +75,8 @@ projects/spontalearn/
   because the WASM core does not read text. The scorer runs in a Web Worker
   (`worker.js`) so the UI never blocks: the deck shows at once, the model loads
   and scores in the background, and the record button stays disabled until the
-  worker is ready. `tools/serve.py` sends COOP/COEP headers so onnxruntime-web
-  can run the speech model on up to 4 threads; without isolation (or offline
-  when the ORT files are missing) it falls back to the single-thread core. The
-  model, bundle and scorer WASM are cached in Cache Storage by the worker; the
-  service worker precaches the rest. See `task-pronunciation-research`
+  worker is ready. The model, bundle and scorer WASM are cached in Cache
+  Storage by the worker; the service worker precaches the rest. See `task-pronunciation-research`
   for the options compared, `module-pronunciation-check` for how a recording
   becomes a verdict, and `task-client-stack` for how the scorer is linked into
   the app's WASM.
@@ -90,12 +87,18 @@ projects/spontalearn/
   storage, event routing to C++), `worker.js` (runs the Pronunciada WASM scorer
   off the UI thread), `sw.js` (cache-first transport worker),
   `pronunciada/pronunciada-wasm-main.js` + `pronunciada.js` (Pronunciada's own
-  Emscripten loader and 12 KB call wrapper around its WASM scorer), and
-  `pronunciada/ort/*.mjs` (onnxruntime-web's threaded runtime, used only to run
-  the speech model on 4 threads). None of them holds app state, screens or the
-  verdict — those live in `app/src/main.cpp`. The `.mjs` ORT runtime is the
-  only piece doing real work in JS rather than hosting WASM; dropping it means
-  single-thread scoring and removing the `ort/` folder.
+  Emscripten loader and 12 KB call wrapper around its WASM scorer). None of
+  them holds app state, screens or the verdict — those live in
+  `app/src/main.cpp`.
+- **Single-thread WASM scoring; no onnxruntime-web `.mjs` runtime.**
+  Pronunciada's optional threaded path runs the speech model through
+  onnxruntime-web, a JavaScript runtime; that was tried, measured, and dropped
+  to keep the JS boundary honest and save ~15 MB of download. The worker runs
+  Pronunciada's single-thread WASM core instead: warm scoring → verdict is
+  about 1 s under a 4× CPU throttle with the UI responsive throughout (the
+  worker keeps it off the main thread). Revisit only if a real phone proves
+  scoring too slow; the price would be adding that JS runtime as an explicit
+  exception.
 - **Encouraging feedback, never a percentage.** The raw score is internal. The
   learner sees one of a few states ("good", "close — try again") and at most the
   word or sound to retry. The thresholds live in one place in the app.

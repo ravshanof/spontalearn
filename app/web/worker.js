@@ -2,8 +2,8 @@
 //
 // Keeps the heavy pronunciation model off the UI thread: the deck shows
 // instantly, the scorer loads in the background, and scoring never freezes the
-// screen. Uses onnxruntime-web with several threads when the page is
-// cross-origin isolated (COOP/COEP), falling back to the single-thread core.
+// screen. Runs Pronunciada's single-thread WASM core (no JS runtime between
+// the model and the scores).
 "use strict";
 
 const CACHE = "spontalearn-v1";
@@ -60,29 +60,8 @@ async function init() {
     importScripts("pronunciada/pronunciada-wasm-main.js");
   });
 
-  // Threaded runtime: only when SharedArrayBuffer is available (COOP/COEP page).
-  let ort = null;
-  let session = null;
-  if (self.crossOriginIsolated) {
-    try {
-      ort = await import(new URL("pronunciada/ort/ort.wasm.min.mjs", self.location.href).href);
-      const n = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 1));
-      ort.env.wasm.numThreads = n;
-      ort.env.wasm.wasmPaths = new URL("pronunciada/ort/", self.location.href).href;
-      session = await ort.InferenceSession.create(model, {
-        executionProviders: ["wasm"],
-        graphOptimizationLevel: "all",
-      });
-      threads = n;
-    } catch (e) {
-      ort = null;
-      session = null;
-      threads = 1;
-    }
-  }
-  scorer = session
-    ? createThreadedPronunciationScorer(self.Module, ort, session, bundle)
-    : createPronunciationScorer(self.Module, model, bundle);
+  scorer = createPronunciationScorer(self.Module, model, bundle);
+  threads = 1;
   postMessage({ type: "ready", threads });
 }
 

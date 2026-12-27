@@ -26,10 +26,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         # The service worker owns offline caching; let it see fresh files.
         self.send_header("Cache-Control", "no-cache")
-        # Cross-origin isolation enables threaded WebAssembly (SharedArrayBuffer).
-        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
-        self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
-        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         super().end_headers()
 
     def log_message(self, fmt, *args):

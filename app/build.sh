@@ -31,7 +31,6 @@ P=prototype/pronunciada-browser
 mkdir -p dist/pronunciada/models
 cp "$P/pronunciada.js" "$P/pronunciada-wasm-main.js" "$P/pronunciada-wasm-main.wasm" dist/pronunciada/
 cp "$P/models/model.onnx" "$P/models/pronunciada-en.bin" dist/pronunciada/models/
-cp -r "$P/ort" dist/pronunciada/ort
 
 .venv/bin/python tools/make_manifest.py dist
 

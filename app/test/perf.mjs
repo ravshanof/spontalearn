@@ -8,7 +8,7 @@ const wav = path.join(TMP, "one.wav");
 execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(ROOT, "content/audio/good-morning.mp3"), "-ar", "16000", "-ac", "1", wav]);
 const DIST=path.join(ROOT,"dist");
 const TYPES={".html":"text/html",".js":"text/javascript",".mjs":"text/javascript",".css":"text/css",".json":"application/json",".wasm":"application/wasm",".mp3":"audio/mpeg",".tsv":"text/plain",".txt":"text/plain"};
-const server=http.createServer((req,res)=>{const rel=decodeURIComponent(req.url.split("?")[0]).replace(/^\/+/,"")||"index.html"; const f=path.join(DIST,rel); if(!fs.existsSync(f)){res.writeHead(404);res.end();return;} res.writeHead(200,{"content-type":TYPES[path.extname(f)]||"application/octet-stream","content-length":fs.statSync(f).size,"cross-origin-opener-policy":"same-origin","cross-origin-embedder-policy":"require-corp","cross-origin-resource-policy":"same-origin"}); fs.createReadStream(f).pipe(res);});
+const server=http.createServer((req,res)=>{const rel=decodeURIComponent(req.url.split("?")[0]).replace(/^\/+/,"")||"index.html"; const f=path.join(DIST,rel); if(!fs.existsSync(f)){res.writeHead(404);res.end();return;} res.writeHead(200,{"content-type":TYPES[path.extname(f)]||"application/octet-stream","content-length":fs.statSync(f).size}); fs.createReadStream(f).pipe(res);});
 await new Promise(r=>server.listen(0,"127.0.0.1",r)); const port=server.address().port;
 const browser=await puppeteer.launch({executablePath:"/usr/bin/google-chrome-stable",protocolTimeout:600000,args:["--no-sandbox","--disable-gpu","--disable-dev-shm-usage","--autoplay-policy=no-user-gesture-required"]});
 const page=await browser.newPage();
