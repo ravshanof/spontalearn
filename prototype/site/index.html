@@ -25,6 +25,7 @@
 <ul id="list"></ul>
 
 <div class="controls">
+  <button class="action" id="play" disabled>Tinglang</button>
   <button class="action" id="record" disabled>Gapiring</button>
   <button class="action" id="stop" hidden>To'xtatish</button>
 </div>
@@ -119,8 +120,13 @@ async function start() {
   scorer = createPronunciationScorer(Module, model, bundle);
   renderList();
   el('record').disabled = false;
+  el('play').disabled = false;
   el('status').textContent = 'Tayyor.';
 }
+
+el('play').onclick = () => {
+  new Audio('audio/' + phrases[current].id + '.mp3').play().catch((e) => { el('status').textContent = String(e); });
+};
 
 el('record').onclick = async () => {
   if (recorder) return;
