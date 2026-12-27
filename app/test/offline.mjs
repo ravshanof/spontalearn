@@ -11,7 +11,7 @@ try {
   await t.page.evaluate(async () => { await navigator.serviceWorker.ready; return true; });
   await t.page.waitForFunction(() => navigator.serviceWorker.controller !== null, { timeout: 60000 });
   await t.waitScorer();
-  const cached = await t.page.evaluate(async () => (await (await caches.open("spontalearn-v1")).keys()).length);
+  const cached = await t.page.evaluate(async () => { const keys = await caches.keys(); const name = keys.find((k) => k.startsWith("spontalearn-")); return (await (await caches.open(name)).keys()).length; });
 
   await t.page.setOfflineMode(true);
   await new Promise((r) => t.server.close(r));

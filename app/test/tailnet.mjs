@@ -12,7 +12,7 @@ try {
   await t.waitScorer();
   await t.page.evaluate(async () => { await navigator.serviceWorker.ready; return true; });
   await t.page.waitForFunction(() => navigator.serviceWorker.controller !== null, { timeout: 120000 });
-  const cached = await t.page.evaluate(async () => (await (await caches.open("spontalearn-v1")).keys()).length);
+  const cached = await t.page.evaluate(async () => { const keys = await caches.keys(); const name = keys.find((k) => k.startsWith("spontalearn-")); return (await (await caches.open(name)).keys()).length; });
   const info = await t.page.evaluate(() => ({ url: location.href, secure: window.isSecureContext }));
   await t.start();
   await t.sayB64(wavBase64("good-morning"), "Yaxshi!");

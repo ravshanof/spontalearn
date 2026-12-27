@@ -6,7 +6,8 @@
 // the model and the scores).
 "use strict";
 
-const CACHE = "spontalearn-v1";
+importScripts("version.js");
+const CACHE = self.SPONTALEARN_CACHE;
 let scorer = null;
 let threads = 1;
 
@@ -20,7 +21,7 @@ async function fetchCached(url) {
   } catch (e) {
     cache = null;
   }
-  const res = await fetch(url);
+  const res = await fetch(url, { cache: "reload" });
   if (!res.ok) throw new Error("cannot fetch " + url + ": " + res.status);
   const bytes = new Uint8Array(await res.arrayBuffer());
   if (cache) {

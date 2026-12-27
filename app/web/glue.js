@@ -172,9 +172,17 @@
   });
 
   // Offline cache: a transport service worker (card 50).
+  // updateViaCache none + auto-reload on controller change so a deploy shows up
+  // after one or two reloads instead of being stuck behind an old cache.
   if ("serviceWorker" in navigator) {
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (hadController) location.reload();
+    });
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("sw.js").catch(() => {});
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+        reg.update().catch(() => {});
+      }).catch(() => {});
     });
   }
 

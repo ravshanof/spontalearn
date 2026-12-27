@@ -6,7 +6,8 @@
 // targets); after that every GET is served from the cache first.
 "use strict";
 
-const CACHE = "spontalearn-v1";
+importScripts("version.js");
+const CACHE = self.SPONTALEARN_CACHE;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -17,7 +18,7 @@ self.addEventListener("install", (event) => {
       // Fetch each file and put a buffered response: Chrome rejects a direct
       // Cache.put of a large streamed fetch response.
       for (const file of files) {
-        const r = await fetch(file);
+        const r = await fetch(file, { cache: "reload" });
         if (!r.ok) throw new Error("cache install failed: " + file + " " + r.status);
         const buf = await r.arrayBuffer();
         await cache.put(file, new Response(buf, {
