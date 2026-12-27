@@ -137,6 +137,13 @@
     mod.ccall("sp_action", null, ["string"], [el.dataset.action]);
   });
 
+  // Offline cache: a transport service worker (card 50).
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    });
+  }
+
   Spontalearn().then(async (m) => {
     mod = m;
     mod._sp_init();
