@@ -29,8 +29,8 @@ has to type.
   local pronunciation check answers "good" or "close, try again" and names the
   word or sound to retry.
 - Uzbek text in the 2026 Uzbek Latin alphabet (see `spontalearn-architecture`).
-- English phrase audio generated with the Neuphonic TTS model (NeuTTS-Max)
-  ahead of time; no TTS at runtime.
+- English phrase audio generated ahead of time with Neuphonic's local TTS model
+  (NeuTTS); no TTS at runtime.
 - Progress kept on the device.
 - All interactivity in WebAssembly, static assets, free or low-cost hosting.
 
@@ -50,8 +50,11 @@ encouraging and concrete, never a discouraging low pronunciation percentage.
 ## Open questions
 
 - Which situations and phrases come first.
-- Whether Uzbek audio is wanted: NeuTTS-Max has no Uzbek voice, so the Uzbek
+- Whether Uzbek audio is wanted: NeuTTS has no Uzbek voice, so the Uzbek
   side is text unless another source is chosen.
+- Which local speech-to-text model was meant if one is wanted: no Neuphonic STT
+  model is published; the app does not need one, because the pronunciation
+  scorer compares the recording to the known phrase.
 - Minimum phone/browser target and a size budget for first load (the model and
   audio make the first load large; offline caching has to hold it).
 - Where the Mini App is hosted and which bot links to it.

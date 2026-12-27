@@ -17,8 +17,8 @@ phrase deck.
 ## Approach
 
 1. One phrase deck (first situation) with Uzbek text in the 2026 alphabet,
-   pre-generated English audio from Neuphonic, and precomputed Pronunciada
-   targets.
+   pre-generated English audio from the local NeuTTS model, and precomputed
+   Pronunciada targets.
 2. C++ app compiled with Emscripten; DOM driven from C++ through a thin helper;
    JavaScript only instantiates the module, bridges Telegram, reaches the mic,
    decodes audio, and runs the cache-first service worker.

@@ -52,11 +52,15 @@ projects/spontalearn/
   string in the UI and content. (Approved 21 October 2026; in force 22 April
   2027.) The ʼ sign is written in the word (masalan, maʼno), not typed as an
   apostrophe.
-- **Phrase audio is pre-generated with Neuphonic TTS.** English phrase audio is
-  rendered at build time with Neuphonic's NeuTTS-Max cloud model, saved as
-  static audio files and shipped with the app; the API key exists only at build
-  time and no runtime call to Neuphonic is made. NeuTTS-Max has no Uzbek voice,
-  so the Uzbek side is text.
+- **Phrase audio is pre-generated locally with NeuTTS.** English phrase audio is
+  rendered at build time with Neuphonic's local TTS model (NeuTTS Mini 1: ~80 MB
+  model, 37M parameters, 22 stock voices, English among its 9 languages, with a
+  C library; NeuTTS-Air and 2E are Apache-2.0 English alternatives). Audio is
+  saved as static files and shipped with the app; there is no TTS at runtime
+  and no cloud API key at all. NeuTTS has no Uzbek voice, so the Uzbek side is
+  text. No speech-to-text model is used: the phrase is known, so the
+  pronunciation scorer compares the recording straight to the phrase's
+  expected sounds.
 - **Local pronunciation scoring: Pronunciada's C++ WASM core.** The learner's
   recording is scored on-device against the phrase's expected sounds; sentence,
   word and per-sound probabilities come back as JSON. English is one 52 MB
