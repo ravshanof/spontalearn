@@ -1,0 +1,75 @@
+---
+id: module-learning-flow
+type: module-design
+status: active
+title: "Learning flow: daily session, recall and spaced practice"
+parent: spontalearn-architecture
+depends-on: [module-pronunciation-check]
+---
+
+## Purpose
+
+Turn phrase cards into a learning loop: a short daily session that mixes due
+reviews with new phrases at the learner's current level, asks her to produce
+phrases from memory, spaces reviews over days, and steps difficulty up.
+
+## Screens
+
+- **Home.** Deck name, current level (1–3), mastered count, streak, and one
+  primary button "Bugungi mashq" with the number of cards waiting. When nothing
+  is due and nothing new is unlocked, the button is replaced by a calm
+  "Ertaga davom etamiz" line and the next due day.
+- **Card.** One phrase per screen (see Card modes).
+- **Summary.** After the last card of a session: gentle celebration, cards
+  passed, streak, and a button back home.
+- **Profile.** Reached from home: editable name (saved on device), streak and
+  best streak, mastered count, level, stars, sessions completed, good verdicts
+  and retries. It shows learning progress, never a pronunciation percentage.
+
+## Card modes
+
+- **Learn card** (phrase never passed): English and Uzbek visible. She hears
+  the phrase, repeats it, and is checked as today.
+- **Recall card** (phrase passed at least once and due): only the Uzbek is
+  visible; English is hidden behind "Inglizcha ayting". She says it from
+  memory and is checked. After the verdict the English is revealed and can be
+  played. On "close" the audio plays automatically for the retry.
+- **Hint drop.** After two consecutive "close" verdicts a phrase's next card is
+  a learn card again (text and audio first), then it returns to recall.
+
+## Spaced repetition
+
+- Each phrase keeps `stage` (0–4), `due` (local day number), and `closes`.
+- Pass: `stage = min(stage + 1, 4)`, `due = today + interval(stage)` where the
+  intervals are 1, 3, 7, 14 days for stages 1–4; `closes = 0`.
+- Close: `closes + 1`, `stage = max(0, stage - 1)`, `due = today`; the card is
+  requeued once at the end of the current session. Passing the retry leaves it
+  at `stage = max(stage, 1)` due tomorrow.
+- "Not heard" changes no state.
+- "Mastered" means `stage >= 2`; it is what the mastered count and level
+  unlock count.
+- The local day number comes from glue (JS `Date`, local timezone); all
+  scheduling lives in C++.
+
+## Session
+
+- Up to five cards: due phrases first (earliest due first), then new phrases
+  at the current level or below until five.
+- One session is 60–90 seconds. Finishing the last card is what completes a
+  session; leaving early does not count as a session.
+
+## Difficulty levels
+
+- Phrases carry `level` 1–3 in `content/phrases.json`.
+- A deck has a saved `level` 1–3; cards only come from phrases with
+  `level <= deck.level`.
+- The deck level rises by one each time three phrases at the current level
+  reach mastered, up to the highest level in the deck.
+
+## Boundaries
+
+- Every verdict comes from `module-pronunciation-check`; this module does not
+  change pass/close rules.
+- C++ owns flow, selection and scheduling state. Glue provides only the local
+  day, storage and vibration.
+- No server, no accounts; every state lives on the device.

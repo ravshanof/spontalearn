@@ -2,15 +2,65 @@
   "deck": "clinic",
   "title_uz": "Klinikada",
   "phrases": [
-    { "id": "good-morning", "en": "Good morning.", "uz": "Xayrli tong." },
-    { "id": "baby-fever", "en": "My baby has a fever.", "uz": "Bolamning isitmasi bor." },
-    { "id": "he-is-coughing", "en": "He is coughing.", "uz": "U yötalmoqda." },
-    { "id": "need-doctor", "en": "I need a doctor.", "uz": "Menga şifokor kerak." },
-    { "id": "where-pharmacy", "en": "Where is the pharmacy?", "uz": "Dorixona qayerda?" },
-    { "id": "how-much", "en": "How much is this?", "uz": "Bu qancha turadi?" },
-    { "id": "have-appointment", "en": "We have an appointment.", "uz": "Bizda qabul bor." },
-    { "id": "please-help", "en": "Please help me.", "uz": "Iltimos, menga yordam bering." },
-    { "id": "baby-in-pain", "en": "The baby is in pain.", "uz": "Bolamning bir yeri oğriyapti." },
-    { "id": "thank-you", "en": "Thank you.", "uz": "Rahmat." }
+    {
+      "id": "good-morning",
+      "en": "Good morning.",
+      "uz": "Xayrli tong.",
+      "level": 1
+    },
+    {
+      "id": "baby-fever",
+      "en": "My baby has a fever.",
+      "uz": "Bolamning isitmasi bor.",
+      "level": 2
+    },
+    {
+      "id": "he-is-coughing",
+      "en": "He is coughing.",
+      "uz": "U yötalmoqda.",
+      "level": 2
+    },
+    {
+      "id": "need-doctor",
+      "en": "I need a doctor.",
+      "uz": "Menga şifokor kerak.",
+      "level": 1
+    },
+    {
+      "id": "where-pharmacy",
+      "en": "Where is the pharmacy?",
+      "uz": "Dorixona qayerda?",
+      "level": 2
+    },
+    {
+      "id": "how-much",
+      "en": "How much is this?",
+      "uz": "Bu qancha turadi?",
+      "level": 1
+    },
+    {
+      "id": "have-appointment",
+      "en": "We have an appointment.",
+      "uz": "Bizda qabul bor.",
+      "level": 3
+    },
+    {
+      "id": "please-help",
+      "en": "Please help me.",
+      "uz": "Iltimos, menga yordam bering.",
+      "level": 2
+    },
+    {
+      "id": "baby-in-pain",
+      "en": "The baby is in pain.",
+      "uz": "Bolamning bir yeri oğriyapti.",
+      "level": 3
+    },
+    {
+      "id": "thank-you",
+      "en": "Thank you.",
+      "uz": "Rahmat.",
+      "level": 1
+    }
   ]
 }

@@ -1,19 +1,21 @@
-// Spontalearn app logic (cards 47-48).
+// Spontalearn app logic: learning flow + motivation (cards 47-54).
 //
-// State, screens, the verdict mapping and rendering live here, compiled to
-// WebAssembly with Emscripten. JavaScript (web/glue.js) is only the thin
-// bridge to browser APIs the WASM module cannot call itself: microphone,
-// audio playback, storage, and the Pronunciada scorer module.
+// State, screens, the verdict mapping, spaced repetition, levels, streak and
+// rendering live here, compiled to WebAssembly with Emscripten. JavaScript
+// (web/glue.js) is only the thin bridge: microphone, audio playback, storage,
+// today's local day, vibration, and the Pronunciada scorer worker.
 //
-// C++ -> JS: window.spontalearn.playAudio(id), .startRecording(),
-//            .stopRecording(), .score(id)
+// C++ -> JS: window.spontalearn.playAudio(id), startRecording(), stopRecording(),
+//            score(id), today(), vibrate(kind), loadProgress(), saveProgress(json),
+//            copy(text)
 // JS -> C++: sp_init(), sp_set_deck(tsv), sp_action(action),
 //            sp_on_samples(pcm, n), sp_on_result(json, seconds),
-//            sp_set_error(message)
+//            sp_set_error(message), sp_set_scorer_ready(threads), sp_set_debug(on)
 
 #include <emscripten/emscripten.h>
 #include <emscripten/val.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -32,21 +34,55 @@ constexpr double kPassThreshold = 0.5;     // word prob at or above = accepted
 constexpr double kSilenceCompleteness = 0.15;
 constexpr double kShortSeconds = 0.25;
 
+// Session and spacing from module-learning-flow.md.
+constexpr int kSessionSize = 5;
+constexpr int kUnlockMastered = 3;
+constexpr int kIntervals[4] = {1, 3, 7, 14};   // days after stage 1..4
+constexpr int kMaxStage = 4;
+
 enum class Kind { None, NotHeard, Good, Close };
+enum class Screen { Home, Card, Summary, Profile };
 
 struct Phrase {
   std::string id;
   std::string en;
   std::string uz;
+  int level = 1;
+};
+
+struct Prog {
+  int stage = 0;   // 0 new .. 4 mastered long-term
+  int due = 0;     // local day number when next due
+  int closes = 0;  // consecutive close verdicts (2 => hint drop)
 };
 
 std::vector<Phrase> phrases_;
-std::vector<bool> mastered_;
+std::vector<Prog> prog_;
 std::string deck_title_ = "Klinikada";
-int index_ = 0;
+
+// Saved deck state.
+int deck_level_ = 1;
+int streak_ = 0;
+int best_streak_ = 0;
+int last_day_ = -1;
+std::string name_;
+int total_sessions_ = 0;
+int total_good_ = 0;
+int total_closes_ = 0;
+
+// Session.
+Screen screen_ = Screen::Home;
+std::vector<int> queue_;
+int qpos_ = 0;
+std::vector<bool> retried_;   // phrase already requeued once this session
+int session_good_ = 0;
+int session_cards_ = 0;
+
+// Card / check state.
 bool recording_ = false;
 bool scoring_ = false;
 bool scorer_ready_ = false;
+bool revealed_ = false;   // recall card: English shown after verdict
 bool debug_ = false;
 std::string last_raw_;
 std::string flash_;
@@ -71,6 +107,22 @@ std::string esc(const std::string& s) {
   return out;
 }
 
+int js_today() {
+  val sp = val::global("spontalearn");
+  if (sp.isUndefined()) return 0;
+  return sp.call<int>("today");
+}
+
+void js_call(const char* fn) {
+  val sp = val::global("spontalearn");
+  if (!sp.isUndefined()) sp.call<void>(fn);
+}
+
+void js_vibrate(int kind) {
+  val sp = val::global("spontalearn");
+  if (!sp.isUndefined()) sp.call<void>("vibrate", kind);
+}
+
 void clear_verdict() {
   kind_ = Kind::None;
   pointer_word_.clear();
@@ -78,124 +130,360 @@ void clear_verdict() {
   pointer_omitted_ = false;
 }
 
-int mastered_count() {
+int max_level() {
+  int m = 1;
+  for (const auto& p : phrases_) m = std::max(m, p.level);
+  return m;
+}
+
+int mastered_total() {
   int n = 0;
-  for (bool m : mastered_) n += m ? 1 : 0;
+  for (const auto& p : prog_) n += (p.stage >= 2) ? 1 : 0;
   return n;
 }
 
-// Progress lives on the device (localStorage, reached through glue.js).
-void load_progress() {
-  mastered_.assign(phrases_.size(), false);
+int stars_total() {
+  int n = 0;
+  for (const auto& p : prog_) n += p.stage >= 3 ? 3 : (p.stage <= 0 ? 0 : p.stage);
+  return n;
+}
+
+std::string display_name() {
+  return name_.empty() ? "Oʻquvchi" : name_;
+}
+
+int mastered_at_level(int level) {
+  int n = 0;
+  for (size_t i = 0; i < phrases_.size(); i++)
+    if (phrases_[i].level == level && prog_[i].stage >= 2) n++;
+  return n;
+}
+
+int due_count(int today) {
+  int n = 0;
+  for (size_t i = 0; i < phrases_.size(); i++)
+    if (prog_[i].stage >= 1 && prog_[i].due <= today) n++;
+  return n;
+}
+
+int new_count() {
+  int n = 0;
+  for (size_t i = 0; i < phrases_.size(); i++)
+    if (prog_[i].stage == 0 && phrases_[i].level <= deck_level_) n++;
+  return n;
+}
+
+void load_state() {
+  prog_.assign(phrases_.size(), Prog{});
+  deck_level_ = 1;
+  streak_ = 0;
+  best_streak_ = 0;
+  last_day_ = -1;
+  name_.clear();
+  total_sessions_ = 0;
+  total_good_ = 0;
+  total_closes_ = 0;
   val sp = val::global("spontalearn");
   if (sp.isUndefined()) return;
   std::string saved = sp.call<std::string>("loadProgress");
+  if (saved.empty()) return;
   try {
-    json ids = json::parse(saved.empty() ? "[]" : saved);
-    if (!ids.is_array()) return;
-    for (const auto& id : ids) {
-      if (!id.is_string()) continue;
-      std::string s = id.get<std::string>();
-      for (size_t i = 0; i < phrases_.size(); i++)
-        if (phrases_[i].id == s) mastered_[i] = true;
+    json j = json::parse(saved);
+    if (j.is_array()) {   // old format: array of mastered ids
+      for (const auto& id : j) {
+        if (!id.is_string()) continue;
+        for (size_t i = 0; i < phrases_.size(); i++)
+          if (phrases_[i].id == id.get<std::string>()) {
+            prog_[i].stage = 1;
+            prog_[i].due = js_today() + 1;
+          }
+      }
+      return;
+    }
+    if (!j.is_object()) return;
+    deck_level_ = j.value("level", 1);
+    streak_ = j.value("streak", 0);
+    best_streak_ = j.value("best", 0);
+    last_day_ = j.value("last_day", -1);
+    name_ = j.value("name", "");
+    total_sessions_ = j.value("sessions", 0);
+    total_good_ = j.value("good_total", 0);
+    total_closes_ = j.value("close_total", 0);
+    if (j.contains("phrases") && j["phrases"].is_object()) {
+      for (const auto& [id, v] : j["phrases"].items()) {
+        if (!v.is_object()) continue;
+        for (size_t i = 0; i < phrases_.size(); i++)
+          if (phrases_[i].id == id) {
+            prog_[i].stage = v.value("stage", 0);
+            prog_[i].due = v.value("due", 0);
+            prog_[i].closes = v.value("closes", 0);
+          }
+      }
     }
   } catch (...) {
   }
+  if (deck_level_ < 1) deck_level_ = 1;
+  if (deck_level_ > max_level()) deck_level_ = max_level();
 }
 
-void save_progress() {
-  json ids = json::array();
+void save_state() {
+  json j;
+  j["v"] = 2;
+  j["level"] = deck_level_;
+  j["streak"] = streak_;
+  j["best"] = best_streak_;
+  j["last_day"] = last_day_;
+  j["name"] = name_;
+  j["sessions"] = total_sessions_;
+  j["good_total"] = total_good_;
+  j["close_total"] = total_closes_;
+  json ps = json::object();
   for (size_t i = 0; i < phrases_.size(); i++)
-    if (mastered_[i]) ids.push_back(phrases_[i].id);
+    ps[phrases_[i].id] = {{"stage", prog_[i].stage}, {"due", prog_[i].due}, {"closes", prog_[i].closes}};
+  j["phrases"] = ps;
   val sp = val::global("spontalearn");
-  if (!sp.isUndefined()) sp.call<void>("saveProgress", ids.dump());
+  if (!sp.isUndefined()) sp.call<void>("saveProgress", j.dump());
+}
+
+void maybe_level_up() {
+  int mx = max_level();
+  while (deck_level_ < mx && mastered_at_level(deck_level_) >= kUnlockMastered)
+    deck_level_++;
+}
+
+bool is_recall(int i) {
+  return prog_[i].stage >= 1 && prog_[i].closes < 2;   // 2 closes => hint drop
+}
+
+void reset_card_ui() {
+  clear_verdict();
+  last_raw_.clear();
+  recording_ = false;
+  scoring_ = false;
+  revealed_ = false;
+}
+
+void build_session() {
+  int today = js_today();
+  queue_.clear();
+  std::vector<int> due;
+  for (size_t i = 0; i < phrases_.size(); i++)
+    if (prog_[i].stage >= 1 && prog_[i].due <= today) due.push_back(static_cast<int>(i));
+  std::stable_sort(due.begin(), due.end(),
+                   [](int a, int b) { return false; });
+  for (int i : due) {
+    if (static_cast<int>(queue_.size()) >= kSessionSize) break;
+    queue_.push_back(i);
+  }
+  for (size_t i = 0; i < phrases_.size() && static_cast<int>(queue_.size()) < kSessionSize; i++) {
+    if (prog_[i].stage == 0 && phrases_[i].level <= deck_level_)
+      queue_.push_back(static_cast<int>(i));
+  }
+  retried_.assign(phrases_.size(), false);
+  qpos_ = 0;
+  session_good_ = 0;
+  session_cards_ = 0;
+  reset_card_ui();
+}
+
+int next_due_day() {
+  int best = -1;
+  int today = js_today();
+  for (size_t i = 0; i < phrases_.size(); i++) {
+    if (prog_[i].stage >= 1 && prog_[i].due > today) {
+      if (best < 0 || prog_[i].due < best) best = prog_[i].due;
+    }
+  }
+  return best;
+}
+
+const char* stars_html(int stage) {
+  int n = stage <= 0 ? 0 : (stage >= 3 ? 3 : stage);
+  static const char* kStars[4] = {
+      "<span class=\"star\">☆</span><span class=\"star\">☆</span><span class=\"star\">☆</span>",
+      "<span class=\"star on\">★</span><span class=\"star\">☆</span><span class=\"star\">☆</span>",
+      "<span class=\"star on\">★</span><span class=\"star on\">★</span><span class=\"star\">☆</span>",
+      "<span class=\"star on\">★</span><span class=\"star on\">★</span><span class=\"star on\">★</span>"};
+  return kStars[n];
+}
+
+void render_home(std::string& html) {
+  int today = js_today();
+  int due = due_count(today);
+  int fresh = new_count();
+  int want = std::min(kSessionSize, due + fresh);
+  int mx = max_level();
+  html += "<header class=\"top\"><span class=\"deck\">" + esc(deck_title_) +
+          "</span><span class=\"streak\">🔥 " + std::to_string(streak_) + " kun</span></header>";
+  html += "<section class=\"home\">";
+  html += "<p class=\"greet\">Salom, " + esc(display_name()) + "!</p>";
+  html += "<div class=\"levelrow\"><span class=\"badge\">Daraja " + std::to_string(deck_level_) +
+          "</span><span class=\"pips\">";
+  for (int l = 1; l <= mx; l++)
+    html += std::string("<i class=\"pip") + (l <= deck_level_ ? " on" : "") + "\"></i>";
+  html += "</span></div>";
+  html += "<p class=\"progress-line\">Oʼzlashtirildi: " + std::to_string(mastered_total()) +
+          " / " + std::to_string(phrases_.size()) + "</p>";
+  if (want > 0) {
+    html += "<p class=\"due-line\">Bugungi mashq: " + std::to_string(want) + " ta ibora</p>";
+    html += "<button class=\"btn primary big\" data-action=\"start\">Bugungi mashq</button>";
+  } else {
+    int nd = next_due_day();
+    html += "<p class=\"due-line calm\">" +
+            std::string(nd >= 0 ? "Bugun tayyor — ertaga davom etamiz" : "Hammasi tayyor!") +
+            "</p>";
+  }
+  html += "<button class=\"btn ghost\" data-action=\"profile\">Profil</button>";
+  html += "</section>";
+}
+
+void render_profile(std::string& html) {
+  html += "<header class=\"top\"><span class=\"deck\">Profil</span><span class=\"streak\">🔥 " +
+          std::to_string(streak_) + " kun</span></header>";
+  html += "<section class=\"profile\">";
+  html += "<label class=\"namerow\">Ism <input class=\"nameinput\" data-field=\"name\" maxlength=\"20\" value=\"" +
+          esc(display_name()) + "\" autocomplete=\"off\"></label>";
+  html += "<div class=\"stats\">";
+  auto stat = [&](const std::string& label, const std::string& value) {
+    html += "<div class=\"stat\"><span class=\"stat-v\">" + esc(value) +
+            "</span><span class=\"stat-l\">" + esc(label) + "</span></div>";
+  };
+  stat("Oʼzlashtirildi", std::to_string(mastered_total()) + " / " + std::to_string(phrases_.size()));
+  stat("Daraja", std::to_string(deck_level_) + " / " + std::to_string(max_level()));
+  stat("Yulduzlar", std::to_string(stars_total()) + " / " + std::to_string(phrases_.size() * 3));
+  stat("Bugungi seriya", std::to_string(streak_) + " kun");
+  stat("Eng uzun seriya", std::to_string(best_streak_) + " kun");
+  stat("Mashqlar", std::to_string(total_sessions_));
+  stat("Yaxshi javoblar", std::to_string(total_good_));
+  stat("Qayta urinishlar", std::to_string(total_closes_));
+  html += "</div>";
+  html += "<button class=\"btn primary big\" data-action=\"home\">Uyga</button>";
+  html += "</section>";
+}
+
+void render_card(std::string& html) {
+  int i = queue_[qpos_];
+  const Phrase& p = phrases_[i];
+  bool recall = is_recall(i);
+  bool hide_en = recall && !revealed_;
+
+  html += "<header class=\"top\"><span class=\"deck\">" + esc(deck_title_) +
+          "</span><span class=\"counter\">" + std::to_string(qpos_ + 1) + " / " +
+          std::to_string(queue_.size()) + "</span></header>";
+
+  std::string cls = "card";
+  if (kind_ == Kind::Good) cls += " pop";
+  else if (kind_ == Kind::Close || kind_ == Kind::NotHeard) cls += " shake";
+  html += "<main class=\"" + cls + "\">";
+  if (hide_en) {
+    html += "<p class=\"uz big\">" + esc(p.uz) + "</p>";
+    html += "<p class=\"cue\">Inglizcha ayting</p>";
+  } else {
+    html += "<p class=\"en\">" + esc(p.en) + "</p><p class=\"uz\">" + esc(p.uz) + "</p>";
+  }
+  html += "</main>";
+
+  html += "<div class=\"stars\" aria-hidden=\"true\">" + std::string(stars_html(prog_[i].stage)) + "</div>";
+
+  std::string verdict, detail;
+  if (!flash_.empty()) {
+    verdict = flash_;
+  } else if (recording_) {
+    verdict = "Gapiring…";
+  } else if (scoring_) {
+    verdict = "Tekshirilmoqda…";
+  } else if (kind_ == Kind::Good) {
+    verdict = "Yaxshi!";
+  } else if (kind_ == Kind::NotHeard) {
+    verdict = "Eshitilmadi — yana bir bor";
+  } else if (kind_ == Kind::Close) {
+    verdict = "Yana bir bor";
+    detail = pointer_word_;
+    if (!pointer_sound_.empty()) detail += " · /" + pointer_sound_ + "/";
+    if (pointer_omitted_) detail += " — aytilmadi";
+  }
+  html += "<div class=\"verdict\" aria-live=\"polite\">" + esc(verdict) +
+          "</div><div class=\"detail\">" + esc(detail) + "</div>";
+
+  html += "<div class=\"actions\">";
+  if (!hide_en) html += "<button class=\"btn\" data-action=\"play\">Tinglang</button>";
+  else html += "<button class=\"btn\" disabled>Eshitish</button>";
+  if (recording_) {
+    html += "<button class=\"btn primary\" data-action=\"stop\">Toʼxtatish</button>";
+  } else {
+    html += "<button class=\"btn primary\" data-action=\"record\"" +
+            std::string(scorer_ready_ ? "" : " disabled") + ">Gapiring</button>";
+  }
+  html += "</div>";
+
+  html += "<nav class=\"nav\">";
+  html += "<button class=\"btn ghost\" data-action=\"home\">Chiqish</button>";
+  bool last = qpos_ + 1 >= static_cast<int>(queue_.size());
+  html += "<button class=\"btn ghost\" data-action=\"next\">" +
+          std::string(last ? "Tugatish" : "Keyingi") + "</button>";
+  html += "</nav>";
+
+  if (!scorer_ready_) html += "<p class=\"status\">Tekshiruv tayyorlanmoqda…</p>";
+
+  if (debug_ && !last_raw_.empty()) {
+    html += "<details class=\"debug\" open><summary>Debug (calibration)</summary><pre>";
+    try {
+      json r = json::parse(last_raw_);
+      char buf[64];
+      std::snprintf(buf, sizeof(buf), "sentence %.3f  completeness %.2f\n",
+                    r.value("prob", 0.0), r.value("completeness", 0.0));
+      html += esc(buf);
+      for (const auto& w : r.value("words", json::array())) {
+        std::snprintf(buf, sizeof(buf), "%s %.3f%s\n", w.value("text", "").c_str(),
+                      w.value("prob", 0.0), w.value("omitted", false) ? " (omitted)" : "");
+        html += esc(buf);
+        for (const auto& ph : w.value("phones", json::array())) {
+          std::snprintf(buf, sizeof(buf), "   /%s/ %.2f\n", ph.value("ipa", "").c_str(),
+                        ph.value("prob", 0.0));
+          html += esc(buf);
+        }
+      }
+    } catch (...) {
+      html += esc(last_raw_);
+    }
+    html += "</pre><button class=\"btn ghost\" data-action=\"copy\">Copy JSON</button></details>";
+  }
+}
+
+void render_summary(std::string& html) {
+  const char* cheer = session_good_ >= 4 ? "Ajoyib!" : (session_good_ >= 2 ? "Zoʼr!" : "Davom etamiz!");
+  html += "<section class=\"summary\">";
+  html += "<div class=\"confetti\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i><i></i>"
+          "<i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>";
+  html += "<h2 class=\"cheer\">" + std::string(cheer) + "</h2>";
+  html += "<p class=\"summary-line\">Bu mashqda: " + std::to_string(session_good_) +
+          " ta ibora — yaxshi</p>";
+  html += "<p class=\"streak-big\">🔥 " + std::to_string(streak_) + " kun</p>";
+  if (streak_ == 3 || streak_ == 7 || streak_ == 14 || streak_ == 30) {
+    html += "<p class=\"milestone\">Seriya: " + std::to_string(streak_) + " kun! Ajoyib davom!</p>";
+  }
+  html += "<p class=\"progress-line\">Oʼzlashtirildi: " + std::to_string(mastered_total()) +
+          " / " + std::to_string(phrases_.size()) + " · Daraja " + std::to_string(deck_level_) +
+          "</p>";
+  html += "<button class=\"btn primary big\" data-action=\"home\">Uyga</button>";
+  html += "</section>";
 }
 
 void render() {
   std::string html;
   if (phrases_.empty()) {
     html = "<p class=\"status\">" + esc(flash_.empty() ? "Yuklanmoqda…" : flash_) + "</p>";
+  } else if (screen_ == Screen::Home) {
+    render_home(html);
+  } else if (screen_ == Screen::Card) {
+    render_card(html);
+  } else if (screen_ == Screen::Profile) {
+    render_profile(html);
   } else {
-    const Phrase& p = phrases_[index_];
-    bool is_mastered = index_ < static_cast<int>(mastered_.size()) && mastered_[index_];
-    html += "<header class=\"top\"><span class=\"deck\">" + esc(deck_title_) +
-            "</span><span class=\"counter\">" + std::to_string(index_ + 1) + " / " +
-            std::to_string(phrases_.size()) + (is_mastered ? " · ✓" : "") + "</span></header>";
-    html += "<main class=\"card\"><p class=\"en\">" + esc(p.en) + "</p><p class=\"uz\">" +
-            esc(p.uz) + "</p></main>";
-
-    std::string verdict, detail;
-    if (!flash_.empty()) {
-      verdict = flash_;
-    } else if (recording_) {
-      verdict = "Gapiring…";
-    } else if (scoring_) {
-      verdict = "Tekshirilmoqda…";
-    } else if (kind_ == Kind::Good) {
-      verdict = "Yaxshi!";
-    } else if (kind_ == Kind::NotHeard) {
-      verdict = "Eshitilmadi — yana bir bor";
-    } else if (kind_ == Kind::Close) {
-      verdict = "Yana bir bor";
-      detail = pointer_word_;
-      if (!pointer_sound_.empty()) detail += " · /" + pointer_sound_ + "/";
-      if (pointer_omitted_) detail += " — aytilmadi";
-    }
-    html += "<div class=\"verdict\" aria-live=\"polite\">" + esc(verdict) +
-            "</div><div class=\"detail\">" + esc(detail) + "</div>";
-
-    html += "<div class=\"actions\">";
-    html += "<button class=\"btn\" data-action=\"play\">Tinglang</button>";
-    if (recording_) {
-      html += "<button class=\"btn primary\" data-action=\"stop\">Toʼxtatish</button>";
-    } else {
-      html += "<button class=\"btn primary\" data-action=\"record\"" +
-              std::string(scorer_ready_ ? "" : " disabled") + ">Gapiring</button>";
-    }
-    html += "</div>";
-
-    html += "<nav class=\"nav\">";
-    html += "<button class=\"btn ghost\" data-action=\"prev\"" +
-            std::string(index_ == 0 ? " disabled" : "") + ">Oldingi</button>";
-    html += "<button class=\"btn ghost\" data-action=\"next\"" +
-            std::string(index_ + 1 == static_cast<int>(phrases_.size()) ? " disabled" : "") +
-            ">Keyingi</button>";
-    html += "</nav>";
-    html += "<p class=\"progress\">Oʼzlashtirildi: " + std::to_string(mastered_count()) +
-            " / " + std::to_string(phrases_.size()) + "</p>";
-    if (!scorer_ready_) html += "<p class=\"status\">Tekshiruv tayyorlanmoqda…</p>";
-
-    if (debug_ && !last_raw_.empty()) {
-      html += "<details class=\"debug\" open><summary>Debug (calibration)</summary><pre>";
-      try {
-        json r = json::parse(last_raw_);
-        char buf[64];
-        std::snprintf(buf, sizeof(buf), "sentence %.3f  completeness %.2f\n",
-                      r.value("prob", 0.0), r.value("completeness", 0.0));
-        html += esc(buf);
-        for (const auto& w : r.value("words", json::array())) {
-          std::snprintf(buf, sizeof(buf), "%s %.3f%s\n", w.value("text", "").c_str(),
-                        w.value("prob", 0.0), w.value("omitted", false) ? " (omitted)" : "");
-          html += esc(buf);
-          for (const auto& ph : w.value("phones", json::array())) {
-            std::snprintf(buf, sizeof(buf), "   /%s/ %.2f\n", ph.value("ipa", "").c_str(),
-                          ph.value("prob", 0.0));
-            html += esc(buf);
-          }
-        }
-      } catch (...) {
-        html += esc(last_raw_);
-      }
-      html += "</pre><button class=\"btn ghost\" data-action=\"copy\">Copy JSON</button></details>";
-    }
+    render_summary(html);
   }
   val document = val::global("document");
   document.call<val>("getElementById", std::string("app")).set("innerHTML", html);
-}
-
-void js_call(const char* fn) {
-  val sp = val::global("spontalearn");
-  if (!sp.isUndefined()) sp.call<void>(fn);
 }
 
 // The verdict mapping from module-pronunciation-check.md.
@@ -211,7 +499,6 @@ void judge(const json& result, double seconds) {
     return;
   }
   const json& words = result.contains("words") ? result["words"] : json::array();
-  // Pick the lowest-probability word; an omitted word wins the pointer.
   const json* worst = nullptr;
   double worst_prob = 1.0;
   for (const auto& w : words) {
@@ -229,10 +516,6 @@ void judge(const json& result, double seconds) {
   }
   if (!worst || worst_prob >= kPassThreshold) {
     kind_ = Kind::Good;
-    if (index_ < static_cast<int>(mastered_.size()) && !mastered_[index_]) {
-      mastered_[index_] = true;
-      save_progress();
-    }
     return;
   }
   kind_ = Kind::Close;
@@ -248,6 +531,60 @@ void judge(const json& result, double seconds) {
     }
   }
   if (weakest) pointer_sound_ = weakest->value("ipa", "");
+}
+
+// A Good or Close verdict updates the phrase's spaced-repetition state.
+void apply_verdict(int i) {
+  int today = js_today();
+  Prog& p = prog_[i];
+  if (kind_ == Kind::Good) {
+    bool was_retry = retried_[i];
+    if (was_retry) {
+      p.stage = std::max(p.stage, 1);
+      p.due = today + 1;
+    } else {
+      p.stage = std::min(p.stage + 1, kMaxStage);
+      p.due = today + kIntervals[p.stage - 1];
+    }
+    p.closes = 0;
+    session_good_++;
+    maybe_level_up();
+    save_state();
+    js_vibrate(1);
+  } else if (kind_ == Kind::Close) {
+    p.closes++;
+    total_closes_++;
+    p.stage = std::max(0, p.stage - 1);
+    p.due = today;
+    if (!retried_[i]) {
+      retried_[i] = true;
+      queue_.push_back(i);   // one retry later in this session
+    }
+    save_state();
+    js_vibrate(2);
+  } else if (kind_ == Kind::NotHeard) {
+    js_vibrate(2);
+  }
+}
+
+void complete_session() {
+  int today = js_today();
+  if (session_good_ > 0) {
+    if (last_day_ == today) {
+      // already counted today
+    } else if (last_day_ == today - 1) {
+      streak_++;
+    } else {
+      streak_ = 1;
+    }
+    last_day_ = today;
+    best_streak_ = std::max(best_streak_, streak_);
+    total_sessions_++;
+    total_good_ += session_good_;
+  }
+  save_state();
+  screen_ = Screen::Summary;
+  reset_card_ui();
 }
 
 }  // namespace
@@ -279,19 +616,24 @@ EMSCRIPTEN_KEEPALIVE void sp_set_deck(const char* tsv) {
     std::string line = text.substr(pos, end - pos);
     pos = end + 1;
     if (line.empty()) continue;
-    size_t t1 = line.find('\t');
-    size_t t2 = (t1 == std::string::npos) ? std::string::npos : line.find('\t', t1 + 1);
-    if (t1 == std::string::npos || t2 == std::string::npos) continue;
-    phrases_.push_back({line.substr(0, t1), line.substr(t1 + 1, t2 - t1 - 1),
-                        line.substr(t2 + 1)});
+    std::vector<std::string> cols;
+    size_t start = 0;
+    while (true) {
+      size_t t = line.find('\t', start);
+      if (t == std::string::npos) { cols.push_back(line.substr(start)); break; }
+      cols.push_back(line.substr(start, t - start));
+      start = t + 1;
+    }
+    if (cols.size() < 3) continue;
+    int level = cols.size() >= 4 ? std::atoi(cols[3].c_str()) : 1;
+    phrases_.push_back({cols[0], cols[1], cols[2], level < 1 ? 1 : level});
   }
-  index_ = 0;
-  recording_ = false;
-  scoring_ = false;
+  screen_ = Screen::Home;
+  queue_.clear();
+  reset_card_ui();
   flash_.clear();
-  last_raw_.clear();
-  clear_verdict();
-  load_progress();
+  load_state();
+  maybe_level_up();
   render();
 }
 
@@ -299,12 +641,51 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
   std::string a = action ? action : "";
   flash_.clear();
   if (phrases_.empty()) { render(); return; }
+
   if (a == "copy") {
     val sp = val::global("spontalearn");
     if (!sp.isUndefined()) sp.call<void>("copy", last_raw_);
-  } else if (a == "play") {
-    val sp = val::global("spontalearn");
-    if (!sp.isUndefined()) sp.call<void>("playAudio", phrases_[index_].id);
+    return;
+  }
+  if (a == "start") {
+    build_session();
+    if (!queue_.empty()) screen_ = Screen::Card;
+    render();
+    return;
+  }
+  if (a == "home") {
+    screen_ = Screen::Home;
+    queue_.clear();
+    reset_card_ui();
+    render();
+    return;
+  }
+  if (a == "profile") {
+    screen_ = Screen::Profile;
+    queue_.clear();
+    reset_card_ui();
+    render();
+    return;
+  }
+  if (a == "next") {
+    if (screen_ != Screen::Card) return;
+    qpos_++;
+    if (qpos_ >= static_cast<int>(queue_.size())) {
+      complete_session();
+      render();
+      return;
+    }
+    reset_card_ui();
+    render();
+    return;
+  }
+  if (screen_ != Screen::Card) { render(); return; }
+  int i = queue_[qpos_];
+  if (a == "play") {
+    if (!is_recall(i) || revealed_) {
+      val sp = val::global("spontalearn");
+      if (!sp.isUndefined()) sp.call<void>("playAudio", phrases_[i].id);
+    }
   } else if (a == "record") {
     recording_ = true;
     scoring_ = false;
@@ -316,43 +697,26 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
     recording_ = false;
     render();
     js_call("stopRecording");
-  } else if (a == "next") {
-    if (index_ + 1 < static_cast<int>(phrases_.size())) {
-      index_++;
-      recording_ = false;
-      scoring_ = false;
-      last_raw_.clear();
-      clear_verdict();
-    }
-  } else if (a == "prev") {
-    if (index_ > 0) {
-      index_--;
-      recording_ = false;
-      scoring_ = false;
-      last_raw_.clear();
-      clear_verdict();
-    }
   }
   render();
 }
 
 // Called by glue.js once the recording is decoded to mono 16 kHz Float32.
-// The samples stay on the JS side; ask glue.js to score them for this phrase.
 EMSCRIPTEN_KEEPALIVE void sp_on_samples(const float* pcm, int n) {
   (void)pcm;
+  recording_ = false;
   if (n <= 0) {
-    recording_ = false;
     scoring_ = false;
     kind_ = Kind::NotHeard;
     render();
     return;
   }
-  recording_ = false;
   scoring_ = true;
   clear_verdict();
   render();
+  int i = queue_[qpos_];
   val sp = val::global("spontalearn");
-  if (!sp.isUndefined()) sp.call<void>("score", phrases_[index_].id);
+  if (!sp.isUndefined()) sp.call<void>("score", phrases_[i].id);
 }
 
 // Called by glue.js with Pronunciada's result JSON for the current phrase.
@@ -360,15 +724,38 @@ EMSCRIPTEN_KEEPALIVE void sp_on_result(const char* result_json, double seconds) 
   scoring_ = false;
   last_raw_ = result_json ? result_json : "";
   try {
-    json result = json::parse(result_json ? result_json : "{}");
+    json result = json::parse(last_raw_.empty() ? "{}" : last_raw_);
     if (result.contains("error")) {
       flash_ = "Tekshirib boʼlmadi — yana bir bor";
-    } else {
-      judge(result, seconds);
+      render();
+      return;
     }
+    judge(result, seconds);
   } catch (...) {
     flash_ = "Tekshirib boʼlmadi — yana bir bor";
+    render();
+    return;
   }
+  revealed_ = true;
+  if (screen_ == Screen::Card) {
+    int i = queue_[qpos_];
+    bool was_recall = is_recall(i);
+    apply_verdict(i);
+    if (kind_ == Kind::Close && was_recall) {
+      val sp = val::global("spontalearn");
+      if (!sp.isUndefined()) sp.call<void>("playAudio", phrases_[i].id);
+    }
+  }
+  render();
+}
+
+EMSCRIPTEN_KEEPALIVE void sp_set_name(const char* name) {
+  std::string n = name ? name : "";
+  while (!n.empty() && (n.front() == ' ' || n.front() == '\t')) n.erase(n.begin());
+  while (!n.empty() && (n.back() == ' ' || n.back() == '\t')) n.pop_back();
+  if (n.size() > 20) n = n.substr(0, 20);
+  name_ = n;
+  save_state();
   render();
 }
 

@@ -1,0 +1,82 @@
+// Learning flow: daily session, spaced repetition, recall card, streak,
+// with a fake clock. See module-learning-flow.md.
+import { setup, wavBase64 } from "./harness.mjs";
+
+const IDS = { "Good morning.": "good-morning", "I need a doctor.": "need-doctor", "How much is this?": "how-much", "Thank you.": "thank-you" };
+const B64 = Object.fromEntries(Object.values(IDS).map((id) => [id, wavBase64(id)]));
+const state = (t) => t.page.evaluate(() => JSON.parse(localStorage.getItem("spontalearn:progress") || "{}"));
+
+const t = await setup();
+try {
+  await t.goto();
+  const baseDay = await t.page.evaluate(() => spontalearn.today());
+  await t.waitScorer();
+  await t.start();
+
+  // Complete the first session: 4 learn cards at level 1.
+  for (let n = 0; n < 4; n++) {
+    const s = await t.pageState();
+    const id = IDS[s.en];
+    if (!id) throw new Error("unexpected card: " + JSON.stringify(s));
+    await t.sayB64(B64[id], "Yaxshi!");
+    await t.page.click('[data-action="next"]');
+  }
+  await t.page.waitForSelector(".summary");
+  let sum = await t.pageState();
+  if (!sum.text.includes("Ajoyib!") || !sum.text.includes("4 ta ibora") || !sum.text.includes("🔥 1 kun")) {
+    throw new Error("summary wrong: " + sum.text);
+  }
+  let st = await state(t);
+  if (st.streak !== 1 || st.sessions !== 1 || st.good_total !== 4) throw new Error("streak/session state wrong: " + JSON.stringify(st));
+  for (const id of Object.values(IDS)) {
+    const p = st.phrases[id];
+    if (p.stage !== 1 || p.due !== baseDay + 1) throw new Error(`SRS wrong for ${id}: ${JSON.stringify(p)}`);
+  }
+  console.log("session + SRS pass ok");
+
+  // Next day: due cards are recall cards (Uzbek only, English hidden).
+  await t.setDayOffset(1);
+  await t.goto();
+  let home = await t.pageState();
+  if (!home.text.includes("Bugungi mashq: 4 ta ibora") || !home.text.includes("🔥 1 kun")) throw new Error("home next day wrong: " + home.text);
+  await t.waitScorer();
+  await t.start();
+  let card = await t.pageState();
+  if (card.uz !== "Xayrli tong." || card.cue !== "Inglizcha ayting" || card.en !== null) throw new Error("recall card not hidden: " + JSON.stringify(card));
+  const disabledPlay = await t.page.evaluate(() => [...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Eshitish" && b.disabled));
+  if (!disabledPlay) throw new Error("recall card should not offer audio before the attempt");
+  await t.sayB64(B64["good-morning"], "Yaxshi!");
+  card = await t.pageState();
+  if (card.en !== "Good morning.") throw new Error("recall did not reveal English after verdict: " + JSON.stringify(card));
+  st = await state(t);
+  if (st.phrases["good-morning"].stage !== 2 || st.phrases["good-morning"].due !== baseDay + 1 + 3) {
+    throw new Error("recall pass did not schedule +3 days: " + JSON.stringify(st.phrases["good-morning"]));
+  }
+  // Skip through the rest of the session.
+  for (let n = 0; n < 4; n++) await t.page.click('[data-action="next"]');
+  await t.page.waitForSelector(".summary");
+  sum = await t.pageState();
+  if (!sum.text.includes("🔥 2 kun")) throw new Error("streak did not reach 2: " + sum.text);
+  console.log("recall + next-day + streak 2 ok");
+
+  // Missing days resets the streak kindly to 1.
+  await t.setDayOffset(5);
+  await t.goto();
+  await t.waitScorer();
+  await t.start();
+  const s2 = await t.pageState();
+  const byUz = { "Xayrli tong.": "good-morning", "Menga şifokor kerak.": "need-doctor", "Bu qancha turadi?": "how-much", "Rahmat.": "thank-you" };
+  const nextId = byUz[s2.uz || ""];
+  await t.sayB64(B64[nextId], "Yaxshi!");
+  for (let n = 0; n < 4; n++) await t.page.click('[data-action="next"]');
+  await t.page.waitForSelector(".summary");
+  sum = await t.pageState();
+  if (!sum.text.includes("🔥 1 kun")) throw new Error("streak should restart at 1 after a gap: " + sum.text);
+  if (!sum.text.includes("Davom etamiz!") && !sum.text.includes("Zoʼr!") && !sum.text.includes("Ajoyib!")) throw new Error("no cheer on summary");
+  console.log("streak reset ok");
+
+  if (t.errors.length) throw new Error("page errors: " + t.errors.join("; "));
+  console.log("learning flow ok");
+} finally {
+  await t.close();
+}

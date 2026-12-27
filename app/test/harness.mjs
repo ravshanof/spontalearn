@@ -1,0 +1,127 @@
+// Shared test harness: serves dist/, launches headless Chrome at a phone
+// viewport, stubs the microphone/audio/clipboard/vibration and a fake clock.
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import puppeteer from "puppeteer-core";
+
+export const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const ROOT = path.join(HERE, "..", "..");
+export const DIST = path.join(ROOT, "dist");
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".mp3": "audio/mpeg", ".tsv": "text/plain", ".txt": "text/plain", ".wav": "audio/wav" };
+
+export function wavBase64(mp3Name) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "spontalearn-wav-"));
+  const wav = path.join(tmp, mp3Name + ".wav");
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(ROOT, "content/audio", mp3Name + ".mp3"), "-ar", "16000", "-ac", "1", wav]);
+  return fs.readFileSync(wav).toString("base64");
+}
+
+export async function setup({ fixtures = {}, url = null } = {}) {
+  let server = null;
+  let base = url;
+  if (!url) {
+  server = http.createServer((req, res) => {
+    const url = req.url.split("?")[0];
+    if (url.startsWith("/__test/")) {
+      const f = fixtures[url.slice("/__test/".length)];
+      if (!f) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { "content-type": "audio/wav" });
+      fs.createReadStream(f).pipe(res);
+      return;
+    }
+    const rel = decodeURIComponent(url).replace(/^\/+/, "") || "index.html";
+    const file = path.join(DIST, rel);
+    if (!file.startsWith(DIST) || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "content-length": fs.statSync(file).size });
+    fs.createReadStream(file).pipe(res);
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const port = server.address().port;
+  base = `http://127.0.0.1:${port}/index.html`;
+  }
+
+  const browser = await puppeteer.launch({
+    executablePath: "/usr/bin/google-chrome-stable",
+    protocolTimeout: 600000,
+    args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--autoplay-policy=no-user-gesture-required"],
+  });
+  const page = await browser.newPage();
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.evaluateOnNewDocument(() => {
+    window.__played = [];
+    window.Audio = class { constructor(s) { this.src = s; } play() { window.__played.push(this.src); return Promise.resolve(); } };
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: (t) => { window.__copied = t; return Promise.resolve(); } }, configurable: true });
+    window.__vibrations = [];
+    navigator.vibrate = (p) => { window.__vibrations.push(p); return true; };
+    window.__recBytes = null;
+    navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() {} }] });
+    window.MediaRecorder = class {
+      start() {}
+      stop() {
+        this.ondataavailable({ data: new Blob([window.__recBytes], { type: "audio/wav" }) });
+        this.onstop();
+      }
+    };
+    const RealDate = Date;
+    let offsetDays = Number(sessionStorage.getItem("__dayOffset") || 0);
+    window.__setDayOffset = (d) => { offsetDays = d; sessionStorage.setItem("__dayOffset", String(d)); };
+    class FakeDate extends RealDate {
+      constructor(...args) { if (args.length === 0) super(RealDate.now() + offsetDays * 86400000); else super(...args); }
+      static now() { return RealDate.now() + offsetDays * 86400000; }
+    }
+    window.Date = FakeDate;
+  });
+
+  const pageState = () => page.evaluate(() => ({
+    screen: document.querySelector(".home") ? "home" : document.querySelector(".summary") ? "summary" : document.querySelector(".profile") ? "profile" : document.querySelector(".card") ? "card" : "loading",
+    text: document.getElementById("app").innerText,
+    verdict: document.querySelector(".verdict")?.textContent.trim() || "",
+    detail: document.querySelector(".detail")?.textContent.trim() || "",
+    en: document.querySelector(".card .en")?.textContent || null,
+    uz: document.querySelector(".card .uz")?.textContent || null,
+    cue: document.querySelector(".card .cue")?.textContent || null,
+    counter: document.querySelector(".counter")?.textContent || null,
+    stored: localStorage.getItem("spontalearn:progress"),
+  }));
+
+  async function goto(url = base) {
+    await page.goto(url, { waitUntil: "networkidle0" });
+    await page.waitForFunction(() => document.querySelector(".home") !== null || document.querySelector(".card") !== null, { timeout: 20000 });
+  }
+  async function waitScorer() {
+    await page.waitForFunction(() => document.documentElement.dataset.scorer === "ready", { timeout: 240000 });
+  }
+  async function start() {
+    await page.click('[data-action="start"]');
+    await page.waitForSelector(".card", { timeout: 10000 });
+  }
+  async function sayB64(b64, expectedVerdict, timeout = 120000) {
+    await page.evaluate((s) => {
+      const bin = atob(s);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      window.__recBytes = bytes.buffer;
+    }, b64);
+    await page.click('[data-action="record"]');
+    await page.waitForSelector('[data-action="stop"]', { timeout: 5000 });
+    await page.click('[data-action="stop"]');
+    if (expectedVerdict) {
+      await page.waitForFunction((want) => document.querySelector(".verdict")?.textContent.trim() === want, { timeout }, expectedVerdict);
+    } else {
+      await page.waitForFunction(() => {
+        const v = document.querySelector(".verdict")?.textContent.trim();
+        return v && v !== "Gapiring…" && v !== "Tekshirilmoqda…";
+      }, { timeout });
+    }
+  }
+  async function setDayOffset(d) { await page.evaluate((x) => window.__setDayOffset(x), d); }
+  const close = async () => { await browser.close(); if (server) server.close(); };
+
+  return { page, browser, server, base, pageState, goto, waitScorer, start, sayB64, setDayOffset, errors, close };
+}

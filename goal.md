@@ -28,6 +28,11 @@ has to type.
 - Each phrase: Uzbek meaning, English audio, the learner repeats aloud, and a
   local pronunciation check answers "good" or "close, try again" and names the
   word or sound to retry.
+- A learning loop: short daily sessions mixing due reviews with new phrases,
+  recall cards that ask her to say the English from the Uzbek cue, spaced
+  repetition over days, and difficulty levels that rise step by step.
+- Motivation: daily streak, stars, tactile feedback and small celebrations; a
+  profile screen with her learning progress.
 - Uzbek text in the 2026 Uzbek Latin alphabet (see `spontalearn-architecture`).
 - English phrase audio generated ahead of time with Neuphonic's local TTS model
   (NeuTTS); no TTS at runtime.

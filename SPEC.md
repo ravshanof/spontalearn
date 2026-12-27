@@ -17,6 +17,8 @@ projects/spontalearn/
 ├── docs/ops/tailnet.md              hosting runbook
 ├── SPEC.md                          this file          [architecture-design]
 ├── module-pronunciation-check.md    recording -> verdict   [module-design]
+├── module-learning-flow.md          session, recall, SRS, levels [module-design]
+├── module-motivation.md             streak, stars, feedback [module-design]
 ├── task-pronunciation-research.md   model choice, settled          [task-spec, done]
 └── task-client-stack.md             first-slice stack proof        [task-spec, draft]
 ```
@@ -102,9 +104,10 @@ projects/spontalearn/
 - **Encouraging feedback, never a percentage.** The raw score is internal. The
   learner sees one of a few states ("good", "close — try again") and at most the
   word or sound to retry. The thresholds live in one place in the app.
-- **Progress on the device.** Per-phrase state is stored locally in the browser
-  (localStorage key `spontalearn:progress`); no server ever sees it. A "good"
-  verdict marks the phrase mastered and updates the visible count.
+- **Progress on the device.** Per-phrase state is stored locally in the browser;
+  no server ever sees it. `module-learning-flow` owns the session, recall mode,
+  spaced repetition and difficulty levels; `module-motivation` owns the streak,
+  stars and tactile/visual feedback.
 - **Hosting: tailnet-only over HTTPS.** `tools/serve.py` serves `dist/` on
   `127.0.0.1:8481` under systemd user unit `spontalearn.service`; Tailscale
   Serve publishes it at `https://ndar.tail2c793.ts.net:8461/` tailnet-only.

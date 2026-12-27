@@ -128,6 +128,18 @@
         navigator.clipboard.writeText(text);
       } catch (e) {}
     },
+    // Local day number, used by C++ for spacing and the streak.
+    today() {
+      const d = new Date();
+      return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000);
+    },
+    // Tactile feedback: 0 tap, 1 good, 2 close/not heard. No-op if unsupported.
+    vibrate(kind) {
+      try {
+        if (!navigator.vibrate) return;
+        navigator.vibrate(kind === 1 ? [16, 40, 24] : kind === 2 ? [40] : [8]);
+      } catch (e) {}
+    },
     // Called from C++ after a recording: score the last samples for this phrase.
     score(id) {
       const target = targets.get(id);
@@ -147,9 +159,15 @@
     },
   };
 
+  app.addEventListener("change", (e) => {
+    const el = e.target.closest("[data-field=\"name\"]");
+    if (el && mod) mod.ccall("sp_set_name", null, ["string"], [el.value]);
+  });
+
   app.addEventListener("click", (e) => {
     const el = e.target.closest("[data-action]");
     if (!el || el.disabled || !mod) return;
+    if (navigator.vibrate) { try { navigator.vibrate(8); } catch (e2) {} }
     mod.ccall("sp_action", null, ["string"], [el.dataset.action]);
   });
 

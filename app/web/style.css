@@ -73,3 +73,56 @@ body {
 .progress { margin: 0; color: var(--muted); font-size: .9rem; text-align: center; }
 .debug { border: 1px dashed var(--line); border-radius: 12px; padding: 8px 10px; font-size: .85rem; }
 .debug pre { margin: 8px 0; white-space: pre-wrap; font-size: .78rem; }
+
+/* Learning flow + motivation (cards 53-54) */
+.streak { font-size: .95rem; color: var(--muted); }
+.home { display: flex; flex-direction: column; gap: 12px; align-items: stretch; margin-top: 12px; }
+.levelrow { display: flex; align-items: center; gap: 10px; }
+.badge { font-weight: 700; border-radius: 999px; padding: 4px 12px; background: var(--accent); color: var(--accent-fg); font-size: .9rem; }
+.pips { display: inline-flex; gap: 6px; }
+.pip { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--accent); display: inline-block; }
+.pip.on { background: var(--accent); }
+.progress-line, .due-line { margin: 0; color: var(--muted); }
+.due-line.calm { font-size: 1.05rem; color: var(--fg); }
+.btn.big { min-height: 64px; font-size: 1.15rem; }
+.stars { display: flex; gap: 6px; font-size: 1.3rem; color: var(--muted); }
+.star.on { color: #e6a817; }
+.card .uz.big { font-size: 1.5rem; font-weight: 600; color: var(--fg); }
+.card .cue { margin: 0; color: var(--accent); font-weight: 600; }
+.card.pop { animation: pop .32s ease-out; }
+.card.shake { animation: shake .3s ease-in-out; }
+@keyframes pop { 0% { transform: scale(.97); } 55% { transform: scale(1.03); } 100% { transform: scale(1); } }
+@keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.summary { position: relative; display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; padding-top: 12px; overflow: hidden; }
+.cheer { margin: 8px 0 0; font-size: 2rem; }
+.summary-line, .milestone { margin: 0; }
+.streak-big { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.milestone { color: var(--accent); font-weight: 600; }
+.confetti { position: absolute; inset: 0 0 auto 0; height: 0; pointer-events: none; }
+.confetti i { position: absolute; top: -10px; width: 8px; height: 12px; border-radius: 2px; opacity: .9; animation: fall 1.5s ease-in forwards; }
+.confetti i:nth-child(1) { left: 6%; background: #f59e0b; animation-delay: .05s; }
+.confetti i:nth-child(2) { left: 15%; background: #10b981; animation-delay: .25s; }
+.confetti i:nth-child(3) { left: 25%; background: #3b82f6; animation-delay: .1s; }
+.confetti i:nth-child(4) { left: 35%; background: #ef4444; animation-delay: .35s; }
+.confetti i:nth-child(5) { left: 45%; background: #a855f7; animation-delay: .2s; }
+.confetti i:nth-child(6) { left: 55%; background: #f59e0b; animation-delay: .4s; }
+.confetti i:nth-child(7) { left: 65%; background: #10b981; animation-delay: .15s; }
+.confetti i:nth-child(8) { left: 75%; background: #3b82f6; animation-delay: .3s; }
+.confetti i:nth-child(9) { left: 85%; background: #ef4444; animation-delay: .05s; }
+.confetti i:nth-child(10) { left: 92%; background: #a855f7; animation-delay: .45s; }
+.confetti i:nth-child(11) { left: 50%; background: #eab308; animation-delay: .5s; }
+.confetti i:nth-child(12) { left: 30%; background: #ec4899; animation-delay: .55s; }
+@keyframes fall { to { transform: translateY(320px) rotate(320deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .card.pop, .card.shake, .confetti i { animation: none; }
+}
+
+/* Profile (learning progress) */
+.greet { margin: 0; font-size: 1.2rem; font-weight: 600; }
+.profile { display: flex; flex-direction: column; gap: 14px; }
+.namerow { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.nameinput { flex: 1; font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--fg); min-width: 0; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+.stat-v { font-size: 1.3rem; font-weight: 700; }
+.stat-l { color: var(--muted); font-size: .85rem; }

@@ -24,10 +24,11 @@ await page.evaluateOnNewDocument(()=>{
 });
 const t=Date.now();
 await page.goto(`http://127.0.0.1:${port}/index.html`,{waitUntil:"domcontentloaded"});
-await page.waitForFunction(()=>document.querySelector(".en")!==null,{timeout:30000});
+await page.waitForFunction(()=>document.querySelector(".home")!==null,{timeout:30000});
 const card=Date.now()-t;
 await page.waitForFunction(()=>document.documentElement.dataset.scorer==="ready",{timeout:240000});
 const ready=Date.now()-t;
+await page.click('[data-action="start"]'); await page.waitForSelector(".card .en", {timeout:10000});
 const info=await page.evaluate(()=>({iso:crossOriginIsolated, threads:document.documentElement.dataset.threads, hw:navigator.hardwareConcurrency}));
 const wavB64=fs.readFileSync(wav).toString("base64");
 await page.evaluate((b64)=>{const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);window.__recBytes=u.buffer;}, wavB64);

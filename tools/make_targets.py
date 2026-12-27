@@ -28,7 +28,7 @@ def main(src: str, dst_json: str, dst_tsv: str) -> None:
     with open(dst_tsv, "w", encoding="utf-8") as f:
         for p in out["phrases"]:
             assert "\t" not in p["id"] + p["en"] + p["uz"]
-            f.write(f"{p['id']}\t{p['en']}\t{p['uz']}\n")
+            f.write(f"{p['id']}\t{p['en']}\t{p['uz']}\t{p.get('level', 1)}\n")
     print(f"wrote {dst_json} and {dst_tsv}: {len(out['phrases'])} phrases")
 
 
