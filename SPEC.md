@@ -10,38 +10,62 @@ parent: spontalearn-goal
 
 ```
 projects/spontalearn/
-├── goal.md                  intent and scope   [goal-and-requirements]
-├── SPEC.md                  this file          [architecture-design]
-├── task-pronunciation-research.md  model choice, settled   [task-spec, done]
-└── (app, model assets and phrase content: not created yet)
+├── goal.md                          intent and scope   [goal-and-requirements]
+├── SPEC.md                          this file          [architecture-design]
+├── task-pronunciation-research.md   model choice, settled          [task-spec, done]
+└── task-client-stack.md             first-slice stack proof        [task-spec, draft]
 ```
 
 ## Decisions
 
-- **Client-only static site.** No backend, no accounts, no telemetry. Everything
-  the learner needs is a static asset; progress lives on the device.
+- **Telegram Mini App, static hosting.** The app is a static site over HTTPS
+  opened inside Telegram's webview from a bot button. Static hosting only: no
+  backend, no accounts, no telemetry. Everything the learner needs is a static
+  asset; progress lives on the device.
 - **Mobile-only.** The layout is designed for one hand and a phone screen. There
   is no desktop layout.
+- **Offline after first load.** HTML, WASM, phrase audio, the pronunciation
+  model and phrase targets are cached on the device (Cache Storage); after the
+  first load the app works with no connection. A small cache-first service
+  worker is the one JavaScript file besides module glue — it is a transport
+  cache, not application logic.
 - **Interactivity lives in WebAssembly.** The app's logic and UI are compiled to
-  WASM. JavaScript is allowed only as the minimal glue: instantiating the WASM
-  module and reaching browser APIs WASM cannot call directly (microphone, audio
-  decoding, local storage). No application logic, UI framework or state lives in
+  WASM from C++. JavaScript is allowed only as the minimal glue: instantiating
+  the WASM module, the Telegram webview bridge, and browser APIs WASM cannot
+  call directly (microphone, audio decoding, storage, service worker
+  registration). No application logic, UI framework or state lives in
   JavaScript.
-- **Free static hosting.** The output is a folder of static files servable by any
-  static host, with no per-request cost.
-- **Audio-led micro-sessions.** A phrase is one card. A session is a small stack
-  of cards that fits a 30–90 second interruption: hear, repeat, get feedback.
-  No card requires typing or a quiet room.
-- **Phrase audio is pre-generated.** English phrase audio is rendered ahead of
-  time and shipped as static assets; there is no text-to-speech at runtime.
+- **No C++ web framework; Emscripten, a static HTML/CSS shell and a thin C++
+  DOM layer.** Server-side C++ frameworks (Crow, Drogon, Wt, oatpp) are
+  irrelevant to a static site. On the client, the page shell is static
+  HTML/CSS; C++ compiled with Emscripten owns state and logic and updates the
+  DOM through a thin C++ helper (Emscripten HTML5 / `emscripten::val`). Canvas
+  UI toolkits (Dear ImGui) were set aside: they draw text and controls
+  themselves, cost size, and lose native text rendering (Uzbek diacritics:
+  Ç ç, Ğ ğ, Ö ö, Ş ş) and accessibility. Qt for WebAssembly and Slint bring
+  large runtimes and their own glue; Cheerp emits JavaScript application logic,
+  against the constraint.
+- **Uzbek text uses the 2026 Uzbek Latin alphabet.** 28 letters — A B D E F G
+  Ğ H I J K L M N O Ö P Q R S Ş Ç T U V X Y Z — plus the ʼ sign (tutuq
+  belgisi), which is not a letter. No Cyrillic, no 1995–2026 digraphs or
+  apostrophe letters (Sh, Ch, Oʻ, Gʻ are Ş, Ç, Ö, Ğ). Applies to every Uzbek
+  string in the UI and content. (Approved 21 October 2026; in force 22 April
+  2027.) The ʼ sign is written in the word (masalan, maʼno), not typed as an
+  apostrophe.
+- **Phrase audio is pre-generated with Neuphonic TTS.** English phrase audio is
+  rendered at build time with Neuphonic's NeuTTS-Max cloud model, saved as
+  static audio files and shipped with the app; the API key exists only at build
+  time and no runtime call to Neuphonic is made. NeuTTS-Max has no Uzbek voice,
+  so the Uzbek side is text.
 - **Local pronunciation scoring: Pronunciada's C++ WASM core.** The learner's
-  recording is scored on-device against the phrase's expected sounds; the
-  sentence, word and per-sound probabilities come back as JSON. The model is
-  English-only (`model.q4.scoring.onnx` ~52 MB plus the `en` bundle ~14 MB) and
-  is cached by the browser after first load. Expected sound targets for every
-  phrase are computed in Python at build time and shipped as JSON, because the
-  WASM core does not read text. See `task-pronunciation-research` for the
-  options compared.
+  recording is scored on-device against the phrase's expected sounds; sentence,
+  word and per-sound probabilities come back as JSON. English is one 52 MB
+  model (`model.q4.scoring.onnx`), the `en` bundle (~14 MB) and the WASM module
+  (~13 MB), cached on the device after first load. Expected sound targets for
+  every phrase are computed in Python at build time and shipped as JSON,
+  because the WASM core does not read text. See `task-pronunciation-research`
+  for the options compared and `task-client-stack` for how the scorer is
+  linked into the app's WASM.
 - **Encouraging feedback, never a percentage.** The raw score is internal. The
   learner sees one of a few states ("good", "close — try again") and at most the
   word or sound to retry. The thresholds live in one place in the app.
