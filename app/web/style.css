@@ -50,6 +50,7 @@ body {
 .card .en { margin: 0; font-size: 1.7rem; font-weight: 700; line-height: 1.25; }
 .card .uz { margin: 0; color: var(--muted); font-size: 1.05rem; }
 .verdict { min-height: 2.2rem; font-size: 1.15rem; font-weight: 600; }
+.detail { min-height: 1.4rem; color: var(--muted); }
 .status { color: var(--muted); }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

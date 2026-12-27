@@ -1,11 +1,15 @@
-// Spontalearn app shell (card 47).
+// Spontalearn app logic (cards 47-48).
 //
-// State, screen logic and rendering live here, compiled to WebAssembly with
-// Emscripten. JavaScript (web/glue.js) is only the thin bridge to browser APIs
-// the WASM module cannot call itself: microphone, audio playback, storage.
+// State, screens, the verdict mapping and rendering live here, compiled to
+// WebAssembly with Emscripten. JavaScript (web/glue.js) is only the thin
+// bridge to browser APIs the WASM module cannot call itself: microphone,
+// audio playback, storage, and the Pronunciada scorer module.
 //
-// C++ -> JS: window.spontalearn.playAudio(id), .startRecording(), .stopRecording()
-// JS -> C++: sp_set_deck(tsv), sp_action(action), sp_on_samples(pcm, n)
+// C++ -> JS: window.spontalearn.playAudio(id), .startRecording(),
+//            .stopRecording(), .score(id)
+// JS -> C++: sp_init(), sp_set_deck(tsv), sp_action(action),
+//            sp_on_samples(pcm, n), sp_on_result(json, seconds),
+//            sp_set_error(message)
 
 #include <emscripten/emscripten.h>
 #include <emscripten/val.h>
@@ -15,9 +19,20 @@
 #include <string>
 #include <vector>
 
+#include "json.hpp"
+
 using emscripten::val;
+using json = nlohmann::json;
 
 namespace {
+
+// Thresholds from module-pronunciation-check.md, all in one place.
+constexpr double kStrictness = 0.5;        // sent to the scorer (see glue.js)
+constexpr double kPassThreshold = 0.5;     // word prob at or above = accepted
+constexpr double kSilenceCompleteness = 0.15;
+constexpr double kShortSeconds = 0.25;
+
+enum class Kind { None, NotHeard, Good, Close };
 
 struct Phrase {
   std::string id;
@@ -29,9 +44,13 @@ std::vector<Phrase> phrases_;
 std::string deck_title_ = "Klinikada";
 int index_ = 0;
 bool recording_ = false;
-float last_seconds_ = 0.0f;
-bool heard_ = false;
-std::string flash_;   // transient status line, e.g. an error from the mic
+bool scoring_ = false;
+std::string flash_;
+
+Kind kind_ = Kind::None;
+std::string pointer_word_;
+std::string pointer_sound_;
+bool pointer_omitted_ = false;
 
 std::string esc(const std::string& s) {
   std::string out;
@@ -48,6 +67,13 @@ std::string esc(const std::string& s) {
   return out;
 }
 
+void clear_verdict() {
+  kind_ = Kind::None;
+  pointer_word_.clear();
+  pointer_sound_.clear();
+  pointer_omitted_ = false;
+}
+
 void render() {
   std::string html;
   if (phrases_.empty()) {
@@ -60,17 +86,25 @@ void render() {
     html += "<main class=\"card\"><p class=\"en\">" + esc(p.en) + "</p><p class=\"uz\">" +
             esc(p.uz) + "</p></main>";
 
-    html += "<div class=\"verdict\" aria-live=\"polite\">";
+    std::string verdict, detail;
     if (!flash_.empty()) {
-      html += esc(flash_);
+      verdict = flash_;
     } else if (recording_) {
-      html += "Gapiring…";
-    } else if (heard_) {
-      char buf[32];
-      std::snprintf(buf, sizeof(buf), "Eshitildi (%.1f s)", last_seconds_);
-      html += buf;
+      verdict = "Gapiring…";
+    } else if (scoring_) {
+      verdict = "Tekshirilmoqda…";
+    } else if (kind_ == Kind::Good) {
+      verdict = "Yaxshi!";
+    } else if (kind_ == Kind::NotHeard) {
+      verdict = "Eshitilmadi — yana bir bor";
+    } else if (kind_ == Kind::Close) {
+      verdict = "Yana bir bor";
+      detail = pointer_word_;
+      if (!pointer_sound_.empty()) detail += " · /" + pointer_sound_ + "/";
+      if (pointer_omitted_) detail += " — aytilmadi";
     }
-    html += "</div>";
+    html += "<div class=\"verdict\" aria-live=\"polite\">" + esc(verdict) +
+            "</div><div class=\"detail\">" + esc(detail) + "</div>";
 
     html += "<div class=\"actions\">";
     html += "<button class=\"btn\" data-action=\"play\">Tinglang</button>";
@@ -98,6 +132,54 @@ void js_call(const char* fn) {
   if (!sp.isUndefined()) sp.call<void>(fn);
 }
 
+// The verdict mapping from module-pronunciation-check.md.
+void judge(const json& result, double seconds) {
+  clear_verdict();
+  if (seconds < kShortSeconds) {
+    kind_ = Kind::NotHeard;
+    return;
+  }
+  double completeness = result.value("completeness", 0.0);
+  if (completeness < kSilenceCompleteness) {
+    kind_ = Kind::NotHeard;
+    return;
+  }
+  const json& words = result.contains("words") ? result["words"] : json::array();
+  // Pick the lowest-probability word; an omitted word wins the pointer.
+  const json* worst = nullptr;
+  double worst_prob = 1.0;
+  for (const auto& w : words) {
+    if (w.value("omitted", false)) {
+      pointer_omitted_ = true;
+      pointer_word_ = w.value("text", "");
+      kind_ = Kind::Close;
+      return;
+    }
+    double prob = w.value("prob", 1.0);
+    if (prob < worst_prob) {
+      worst_prob = prob;
+      worst = &w;
+    }
+  }
+  if (!worst || worst_prob >= kPassThreshold) {
+    kind_ = Kind::Good;
+    return;
+  }
+  kind_ = Kind::Close;
+  pointer_word_ = worst->value("text", "");
+  const json& phones = worst->contains("phones") ? (*worst)["phones"] : json::array();
+  const json* weakest = nullptr;
+  double weakest_prob = 1.0;
+  for (const auto& ph : phones) {
+    double prob = ph.value("prob", 1.0);
+    if (prob < weakest_prob) {
+      weakest_prob = prob;
+      weakest = &ph;
+    }
+  }
+  if (weakest) pointer_sound_ = weakest->value("ipa", "");
+}
+
 }  // namespace
 
 extern "C" {
@@ -121,9 +203,10 @@ EMSCRIPTEN_KEEPALIVE void sp_set_deck(const char* tsv) {
                         line.substr(t2 + 1)});
   }
   index_ = 0;
-  heard_ = false;
   recording_ = false;
+  scoring_ = false;
   flash_.clear();
+  clear_verdict();
   render();
 }
 
@@ -136,7 +219,8 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
     if (!sp.isUndefined()) sp.call<void>("playAudio", phrases_[index_].id);
   } else if (a == "record") {
     recording_ = true;
-    heard_ = false;
+    scoring_ = false;
+    clear_verdict();
     render();
     js_call("startRecording");
   } else if (a == "stop") {
@@ -146,32 +230,60 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
   } else if (a == "next") {
     if (index_ + 1 < static_cast<int>(phrases_.size())) {
       index_++;
-      heard_ = false;
       recording_ = false;
+      scoring_ = false;
+      clear_verdict();
     }
   } else if (a == "prev") {
     if (index_ > 0) {
       index_--;
-      heard_ = false;
       recording_ = false;
+      scoring_ = false;
+      clear_verdict();
     }
   }
   render();
 }
 
-// Called by glue.js with decoded mono 16 kHz Float32 samples in WASM memory.
-// Card 48 replaces the placeholder with the local pronunciation check.
+// Called by glue.js once the recording is decoded to mono 16 kHz Float32.
+// The samples stay on the JS side; ask glue.js to score them for this phrase.
 EMSCRIPTEN_KEEPALIVE void sp_on_samples(const float* pcm, int n) {
-  recording_ = false;
-  heard_ = true;
-  last_seconds_ = n > 0 ? static_cast<float>(n) / 16000.0f : 0.0f;
   (void)pcm;
+  if (n <= 0) {
+    recording_ = false;
+    scoring_ = false;
+    kind_ = Kind::NotHeard;
+    render();
+    return;
+  }
+  recording_ = false;
+  scoring_ = true;
+  clear_verdict();
+  render();
+  val sp = val::global("spontalearn");
+  if (!sp.isUndefined()) sp.call<void>("score", phrases_[index_].id);
+}
+
+// Called by glue.js with Pronunciada's result JSON for the current phrase.
+EMSCRIPTEN_KEEPALIVE void sp_on_result(const char* result_json, double seconds) {
+  scoring_ = false;
+  try {
+    json result = json::parse(result_json ? result_json : "{}");
+    if (result.contains("error")) {
+      flash_ = "Tekshirib boʼlmadi — yana bir bor";
+    } else {
+      judge(result, seconds);
+    }
+  } catch (...) {
+    flash_ = "Tekshirib boʼlmadi — yana bir bor";
+  }
   render();
 }
 
 EMSCRIPTEN_KEEPALIVE void sp_set_error(const char* message) {
   flash_ = message ? message : "";
   recording_ = false;
+  scoring_ = false;
   render();
 }
 

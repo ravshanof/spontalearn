@@ -1,0 +1,11 @@
+Bundled third-party components
+
+Pronunciada (https://github.com/moglearn/pronunciada), Apache-2.0 — the
+pronunciation scoring code.
+  Speech model: ZIPA (Zhu et al.), CC BY 4.0.
+  onnxruntime-web: MIT.
+See docs/LICENSING.md in the Pronunciada repository for the full credit text.
+
+NeuTTS Mini 1 (Neuphonic) generated the English phrase audio.
+  NeuTTS Open License 1.1; the stock voices are made from FLEURS (CC BY 4.0)
+  and Mozilla Common Voice (CC0 1.0) recordings.

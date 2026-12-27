@@ -1,13 +1,50 @@
-// Thin JavaScript glue for Spontalearn (card 47).
+// Thin JavaScript glue for Spontalearn (cards 47-48).
 //
-// This file only does what WebAssembly cannot do itself: boot the module,
-// fetch the phrase list, reach the microphone and audio playback, and route
-// UI clicks back to C++. All state, screens and decisions live in main.cpp.
+// This file only does what WebAssembly cannot do itself: boot the modules,
+// fetch static assets, reach the microphone and audio playback, and route UI
+// clicks and recordings back to C++. State, screens and the verdict live in
+// main.cpp.
 "use strict";
 
 (function () {
   const app = document.getElementById("app");
   let mod = null;
+  const targets = new Map();   // phrase id -> Pronunciada target object
+  let scorer = null;
+  let scorerReady = null;
+  let lastSamples = null;
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error("cannot load " + src));
+      document.head.appendChild(s);
+    });
+  }
+
+  // Load Pronunciada's WASM scorer and the English model in the background.
+  // The deck is usable while this downloads; recording waits for it.
+  scorerReady = (async () => {
+    await loadScript("pronunciada/pronunciada.js");
+    const pronModule = new Promise((resolve) => {
+      window.Module = {
+        locateFile: (p) => "pronunciada/" + p,
+        onRuntimeInitialized: () => resolve(window.Module),
+      };
+      loadScript("pronunciada/pronunciada-wasm-main.js").catch(() => resolve(null));
+    });
+    const [m, model, bundle] = await Promise.all([
+      pronModule,
+      fetch("pronunciada/models/model.onnx").then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)),
+      fetch("pronunciada/models/pronunciada-en.bin").then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)),
+    ]);
+    if (!m) throw new Error("scorer module failed");
+    scorer = createPronunciationScorer(m, model, bundle);
+    return scorer;
+  })();
+  scorerReady.catch(() => {});
 
   async function decodeTo16k(arrayBuffer) {
     const ctx = new AudioContext();
@@ -25,7 +62,7 @@
 
   window.spontalearn = {
     playAudio(id) {
-      new Audio("audio/" + encodeURIComponent(id) + ".mp3").play().catch((e) => {
+      new Audio("audio/" + encodeURIComponent(id) + ".mp3").play().catch(() => {
         if (mod) mod.ccall("sp_set_error", null, ["string"], ["Audio ochilmadi"]);
       });
     },
@@ -42,11 +79,13 @@
           stream.getTracks().forEach((t) => t.stop());
           try {
             const samples = await decodeTo16k(await new Blob(chunks).arrayBuffer());
+            lastSamples = samples;
             const ptr = mod._malloc(samples.length * 4);
             mod.HEAPF32.set(samples, ptr / 4);
-            mod._sp_on_samples(ptr, samples.length);
+            mod._sp_on_samples(ptr, samples.length);   // C++ calls back score(id)
             mod._free(ptr);
           } catch (e) {
+            console.error(e);
             mod.ccall("sp_set_error", null, ["string"], ["Yozuv oqilmadi"]);
           }
         };
@@ -63,6 +102,20 @@
         r.stop();
       }
     },
+    // Called from C++ after a recording: score the last samples for this phrase.
+    async score(id) {
+      try {
+        const sc = await scorerReady;
+        const target = targets.get(id);
+        if (!target || !lastSamples) throw new Error("no target/samples");
+        const result = sc.score(lastSamples, 16000, JSON.stringify(target), 0.5);
+        mod.ccall("sp_on_result", null, ["string", "number"],
+          [JSON.stringify(result), lastSamples.length / 16000]);
+      } catch (e) {
+        console.error(e);
+        mod.ccall("sp_set_error", null, ["string"], ["Tekshirib boʼlmadi — yana bir bor"]);
+      }
+    },
   };
 
   app.addEventListener("click", (e) => {
@@ -75,9 +128,12 @@
     mod = m;
     mod._sp_init();
     try {
-      const r = await fetch("phrases.tsv");
-      if (!r.ok) throw new Error("phrases.tsv " + r.status);
-      mod.ccall("sp_set_deck", null, ["string"], [await r.text()]);
+      const [tsv, deck] = await Promise.all([
+        fetch("phrases.tsv").then((r) => { if (!r.ok) throw new Error("phrases.tsv"); return r.text(); }),
+        fetch("phrases.json").then((r) => r.json()),
+      ]);
+      for (const p of deck.phrases) targets.set(p.id, p.target);
+      mod.ccall("sp_set_deck", null, ["string"], [tsv]);
     } catch (e) {
       mod.ccall("sp_set_error", null, ["string"], ["Yuklanmadi"]);
     }
