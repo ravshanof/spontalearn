@@ -1,0 +1,38 @@
+# Ops: Spontalearn on the tailnet
+
+Always-on hosting for the Spontalearn Mini App on this machine (`ndar`,
+tailnet `tail2c793.ts.net`). See `spontalearn-architecture`.
+
+- **https://ndar.tail2c793.ts.net:8461/** — tailnet-only HTTPS, open it on any
+  phone or laptop joined to the tailnet. No public-internet exposure.
+
+## How it runs
+
+- Static server: `tools/serve.py --port 8481 --dir dist`, bound to
+  `127.0.0.1:8481` (no backend, no logic; correct `application/wasm` type).
+- systemd user unit `spontalearn.service` (enabled, `Restart=on-failure`):
+  `systemctl --user status spontalearn`.
+- Tailscale Serve publishes it tailnet-only:
+  `tailscale serve --bg --https=8461 http://127.0.0.1:8481`
+  (`tailscale serve status` lists it).
+
+## Rebuild and redeploy
+
+```bash
+sh app/build.sh                 # rebuilds dist/
+systemctl --user restart spontalearn.service
+```
+
+The service worker caches `cache-manifest.json` under cache name
+`spontalearn-v1`; bump that constant in `app/web/sw.js` when cached assets
+change incompatibly.
+
+## Checks
+
+```bash
+node app/test/smoke.mjs         # shell + phone viewport
+node app/test/score.mjs         # good / close / not heard verdicts
+node app/test/progress.mjs      # mastered phrases survive reload
+node app/test/offline.mjs       # reload with network off, scoring offline
+node app/test/tailnet.mjs       # the published URL end-to-end
+```

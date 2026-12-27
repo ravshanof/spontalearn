@@ -57,6 +57,7 @@ encouraging and concrete, never a discouraging low pronunciation percentage.
   scorer compares the recording to the known phrase.
 - Minimum phone/browser target and a size budget for first load (the model and
   audio make the first load large; offline caching has to hold it).
-- Where the Mini App is hosted and which bot links to it.
+- Which bot links to the Mini App (needs a bot token); whether the learner's
+  phone is on the tailnet or the Mini App needs a public address too.
 - Whether offline caching behaves the same in Telegram's iOS and Android
   webviews (to verify on a real phone).

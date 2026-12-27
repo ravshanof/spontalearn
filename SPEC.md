@@ -11,6 +11,10 @@ parent: spontalearn-goal
 ```
 projects/spontalearn/
 ├── goal.md                          intent and scope   [goal-and-requirements]
+├── content/                         phrases.json, audio/*.mp3
+├── tools/                           make_targets.py, make_audio.py, serve.py, check
+├── app/                             C++ source, web shell, tests, build.sh
+├── docs/ops/tailnet.md              hosting runbook
 ├── SPEC.md                          this file          [architecture-design]
 ├── module-pronunciation-check.md    recording -> verdict   [module-design]
 ├── task-pronunciation-research.md   model choice, settled          [task-spec, done]
@@ -75,5 +79,14 @@ projects/spontalearn/
 - **Encouraging feedback, never a percentage.** The raw score is internal. The
   learner sees one of a few states ("good", "close — try again") and at most the
   word or sound to retry. The thresholds live in one place in the app.
-- **Progress on the device.** Per-phrase state is stored locally in the browser;
-  no server ever sees it.
+- **Progress on the device.** Per-phrase state is stored locally in the browser
+  (localStorage key `spontalearn:progress`); no server ever sees it. A "good"
+  verdict marks the phrase mastered and updates the visible count.
+- **Hosting: tailnet-only over HTTPS.** `tools/serve.py` serves `dist/` on
+  `127.0.0.1:8481` under systemd user unit `spontalearn.service`; Tailscale
+  Serve publishes it at `https://ndar.tail2c793.ts.net:8461/` tailnet-only.
+  No public-internet exposure. See `docs/ops/tailnet.md`.
+- **Telegram Mini App.** The same static URL is meant to be opened from a
+  Telegram bot button. Linking a bot needs a bot token (not yet provided); the
+  app itself needs no Telegram-specific code to open in the webview and works
+  offline there once cached.
