@@ -97,7 +97,12 @@ export async function setup({ fixtures = {}, url = null } = {}) {
       const hasWelcome = await page.evaluate(() => !!document.querySelector(".welcome"));
       if (hasWelcome) {
         await page.click('[data-action="welcome_done"]');
-        await page.waitForSelector(".home", { timeout: 10000 });
+        // First run now lands straight on card 1; tests that want Home go back.
+        await page.waitForFunction(() => document.querySelector(".home") !== null || document.querySelector(".card") !== null, { timeout: 10000 });
+        if (await page.evaluate(() => !!document.querySelector(".card"))) {
+          await page.click('[data-action="home"]');
+          await page.waitForSelector(".home", { timeout: 10000 });
+        }
       }
     }
   }

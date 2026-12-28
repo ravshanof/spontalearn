@@ -37,6 +37,8 @@ node app/test/welcome.mjs       # first run welcome, name, mic guidance
 node app/test/autostop.mjs      # recording auto-stops on silence
 node app/test/decks.mjs         # 7-deck path, unlock, switch, persistence
 node app/test/interrupt.mjs     # interruption-proof resume: walk + 300 fuzz runs
+node app/test/onboarding.mjs    # 2 taps fresh install -> recording, first-card hint
+node app/test/curriculum.mjs 1000  # 1000 random histories, 0 invariant violations (~4.5 min)
 sh tools/check-content.sh       # all 100 phrases proved (audio, targets, Uzbek)
 node app/test/fallback.mjs      # no Worker -> main-thread scorer
 node app/test/learning.mjs      # session, SRS, recall, streak (fake clock)

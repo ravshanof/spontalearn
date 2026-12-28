@@ -63,9 +63,10 @@ function expectSame(a, b, what) {
 await t.page.goto(URL_, { waitUntil: "networkidle0" });
 await t.page.waitForSelector(".welcome");
 await action("welcome_done");
+await t.page.waitForSelector(".card");   // welcome now opens card 1 directly
+await action("home");
 await t.page.waitForSelector(".home");
 await action("start");
-await t.page.waitForSelector(".card");
 let n = (await snap()).dots;
 if (n !== 4) throw new Error("expected 4-card first session, got " + n);
 

@@ -17,7 +17,11 @@ phrases from memory, spaces reviews over days, and steps difficulty up.
 
 - **Welcome (first run).** One screen explaining the daily minute, the
   microphone permission and an optional name; "Boshlaymiz" saves the name and
-  goes Home. Not shown again once progress or welcome is saved.
+  opens card 1 of the first session directly (no Home stop) with its audio
+  playing: fresh install → first recording is 2 taps (Boshlaymiz, Gapiring).
+  Not shown again once progress or welcome is saved.
+- **First-time hint.** Until the first Good verdict a card shows "Tinglang,
+  keyin takrorlang"; the first Good clears it for good.
 - **Home.** Deck name and the situation path (7 deck chips with mastered
   counts; a deck unlocks when the previous one has 3 phrases mastered; tapping
   an unlocked chip switches the deck and saves it), greeting by name, current
@@ -60,9 +64,10 @@ phrases from memory, spaces reviews over days, and steps difficulty up.
 - Each phrase keeps `stage` (0–4), `due` (local day number), and `closes`.
 - Pass: `stage = min(stage + 1, 4)`, `due = today + interval(stage)` where the
   intervals are 1, 3, 7, 14 days for stages 1–4; `closes = 0`.
-- Close: `closes + 1`, `stage = max(0, stage - 1)`, `due = today`; the card is
-  requeued once at the end of the current session. Passing the retry leaves it
-  at `stage = max(stage, 1)` due tomorrow.
+- Close: `closes + 1`, `due = today`, `stage` unchanged (a mastered phrase is
+  never demoted, so mastered count, level and unlocked decks never go
+  backwards); the card is requeued once at the end of the current session.
+  Passing the retry leaves it at `stage = max(stage, 1)` due tomorrow.
 - "Not heard" changes no state.
 - "Mastered" means `stage >= 2`; it is what the mastered count and level
   unlock count.
@@ -98,6 +103,25 @@ phrases from memory, spaces reviews over days, and steps difficulty up.
 - `app/test/interrupt.mjs` proves it with an exhaustive walk over every
   position × verdict kind × retry × summary and 300 seeded random
   action/reload fuzz runs.
+
+## Curriculum invariants
+
+Proved over 1000 seeded random learner histories by `app/test/curriculum.mjs`
+through the real WASM state machine (0 violations):
+
+1. A session never contains a phrase above the current level of its deck.
+2. A level-k phrase (k>1) never appears before 3 level-(k−1) phrases are
+   mastered; level rises at most +1 per check and never decreases.
+3. Mastered count never decreases (a Close never demotes a stage) and a deck
+   never re-locks.
+4. Recall is never shown for a phrase that never passed.
+5. A fresh learner's first session is all level-1 learn cards and the first
+   card is ≤3 words.
+6. No reachable state dead-ends: on Home a primary button is enabled; on a
+   card either Gapiring is enabled or the scorer shows live progress.
+
+`app/test/onboarding.mjs` counts the taps from fresh install to recording (2)
+and checks the hint appears on card 1 and is gone after the first Good.
 
 ## Boundaries
 

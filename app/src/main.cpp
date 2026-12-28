@@ -79,6 +79,7 @@ int total_sessions_ = 0;
 int total_good_ = 0;
 int total_closes_ = 0;
 bool welcomed_ = false;
+bool hint_done_ = false;   // first-time "Tinglang, keyin takrorlang" hint, gone after first Good
 bool resumed_ = false;   // an unfinished session was restored from saved state
 
 // Session.
@@ -244,6 +245,7 @@ void load_state() {
   total_good_ = 0;
   total_closes_ = 0;
   welcomed_ = false;
+  hint_done_ = false;
   resumed_ = false;
   val sp = val::global("spontalearn");
   if (sp.isUndefined()) return;
@@ -282,6 +284,7 @@ void load_state() {
     best_streak_ = j.value("best", 0);
     last_day_ = j.value("last_day", -1);
     welcomed_ = j.value("welcomed", true);
+    hint_done_ = j.value("hint_done", false);
     name_ = j.value("name", "");
     total_sessions_ = j.value("sessions", 0);
     total_good_ = j.value("good_total", 0);
@@ -370,6 +373,7 @@ void save_state() {
   j["last_day"] = last_day_;
   j["name"] = name_;
   j["welcomed"] = welcomed_;
+  j["hint_done"] = hint_done_;
   j["sessions"] = total_sessions_;
   j["good_total"] = total_good_;
   j["close_total"] = total_closes_;
@@ -631,6 +635,9 @@ void render_card(std::string& html) {
   }
   html += "</main>";
 
+  if (!hint_done_ && kind_ == Kind::None && !recording_ && !scoring_)
+    html += "<p class=\"hint\">Tinglang, keyin takrorlang</p>";
+
   html += "<div class=\"stars\" aria-hidden=\"true\">" + std::string(stars_html(prog_[i].stage)) + "</div>";
 
   std::string verdict, detail;
@@ -849,7 +856,8 @@ void apply_verdict(int i) {
   } else if (kind_ == Kind::Close) {
     p.closes++;
     total_closes_++;
-    p.stage = std::max(0, p.stage - 1);
+    // Stage is never demoted: mastering a phrase cannot be lost by a later
+    // miss (the curriculum invariant: mastered count never decreases).
     p.due = today;
     if (!retried_[i]) {
       retried_[i] = true;
@@ -1017,8 +1025,11 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
   }
   if (a == "welcome_done") {
     welcomed_ = true;
+    build_session();
+    if (!queue_.empty()) { screen_ = Screen::Card; }
+    else { screen_ = Screen::Home; queue_.clear(); reset_card_ui(); }
     save_state();
-    screen_ = Screen::Home;
+    if (screen_ == Screen::Card) maybe_autoplay_current();
     render();
     return;
   }
@@ -1122,6 +1133,7 @@ EMSCRIPTEN_KEEPALIVE void sp_on_result(const char* result_json, double seconds) 
     int i = queue_[qpos_];
     bool was_recall = is_recall(i);
     apply_verdict(i);
+    if (kind_ == Kind::Good && !hint_done_) { hint_done_ = true; save_state(); }
     if (kind_ == Kind::Close) {
       val sp = val::global("spontalearn");
       std::string slug = word_slug(pointer_word_);

@@ -162,3 +162,6 @@ body {
 .chip.locked { opacity: .45; }
 .chip-n { opacity: .75; font-size: .78rem; }
 .pointer { margin: 2px 0 0; font-size: 2rem; font-weight: 800; letter-spacing: .01em; }
+
+/* First-run hint on the first card (onboarding) */
+.hint { margin: 0; padding: 8px 12px; border-radius: 12px; background: #2a72; color: var(--fg); font-size: .95rem; text-align: center; }
