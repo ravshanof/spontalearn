@@ -79,7 +79,9 @@ int total_sessions_ = 0;
 int total_good_ = 0;
 int total_closes_ = 0;
 bool welcomed_ = false;
-bool hint_done_ = false;   // first-time "Tinglang, keyin takrorlang" hint, gone after first Good
+bool hint_done_ = false;
+bool muted_ = false;
+int combo_ = 0;            // consecutive Good verdicts in the current session   // first-time "Tinglang, keyin takrorlang" hint, gone after first Good
 bool resumed_ = false;   // an unfinished session was restored from saved state
 
 // Session.
@@ -153,6 +155,33 @@ void js_call(const char* fn) {
 void js_vibrate(int kind) {
   val sp = val::global("spontalearn");
   if (!sp.isUndefined()) sp.call<void>("vibrate", kind);
+}
+
+void js_sfx(const char* name) {
+  val sp = val::global("spontalearn");
+  if (!sp.isUndefined()) sp.call<void>("playSfx", std::string(name));
+}
+
+// Honest praise: escalates with a real combo of consecutive Good verdicts.
+std::string praise() {
+  if (combo_ >= 4) return "Ajoyib!";
+  if (combo_ >= 2) return "Zoʼr!";
+  return "Yaxshi!";
+}
+
+// Mascot "Bulbul": one character, five moods.
+std::string mascot_svg(const std::string& mood) {
+  std::string h = "<div class=\"mascot mood-" + mood + "\" aria-hidden=\"true\">";
+  h += "<svg viewBox=\"0 0 96 96\" width=\"64\" height=\"64\" class=\"mascot-svg\">";
+  h += "<circle class=\"body\" cx=\"48\" cy=\"54\" r=\"34\"/>";
+  h += "<path class=\"tuft\" d=\"M40 22 Q44 12 50 20 Q54 12 60 22\"/>";
+  h += "<circle class=\"eye e1\" cx=\"36\" cy=\"48\" r=\"5.5\"/>";
+  h += "<circle class=\"eye e2\" cx=\"60\" cy=\"48\" r=\"5.5\"/>";
+  h += "<path class=\"beak\" d=\"M43 58 Q48 66 53 58 Z\"/>";
+  h += "<circle class=\"cheek c1\" cx=\"28\" cy=\"60\" r=\"5\"/>";
+  h += "<circle class=\"cheek c2\" cx=\"68\" cy=\"60\" r=\"5\"/>";
+  h += "</svg></div>";
+  return h;
 }
 
 void clear_verdict() {
@@ -246,6 +275,8 @@ void load_state() {
   total_closes_ = 0;
   welcomed_ = false;
   hint_done_ = false;
+  muted_ = false;
+  combo_ = 0;
   resumed_ = false;
   val sp = val::global("spontalearn");
   if (sp.isUndefined()) return;
@@ -285,6 +316,7 @@ void load_state() {
     last_day_ = j.value("last_day", -1);
     welcomed_ = j.value("welcomed", true);
     hint_done_ = j.value("hint_done", false);
+    muted_ = j.value("muted", false);
     name_ = j.value("name", "");
     total_sessions_ = j.value("sessions", 0);
     total_good_ = j.value("good_total", 0);
@@ -374,6 +406,7 @@ void save_state() {
   j["name"] = name_;
   j["welcomed"] = welcomed_;
   j["hint_done"] = hint_done_;
+  j["muted"] = muted_;
   j["sessions"] = total_sessions_;
   j["good_total"] = total_good_;
   j["close_total"] = total_closes_;
@@ -442,6 +475,7 @@ void build_session() {
   qpos_ = 0;
   session_good_ = 0;
   session_cards_ = 0;
+  combo_ = 0;
   reset_card_ui();
 }
 
@@ -464,6 +498,7 @@ void build_practice() {
   qpos_ = 0;
   session_good_ = 0;
   session_cards_ = 0;
+  combo_ = 0;
   reset_card_ui();
 }
 
@@ -516,10 +551,10 @@ void go_next() {
 
 void render_welcome(std::string& html) {
   html += "<section class=\"welcome\">";
-  html += "<div class=\"welcome-emoji\" aria-hidden=\"true\">👋</div>";
+  html += mascot_svg("idle");
   html += "<h1>Spontalearn</h1>";
-  html += "<p>Har kuni bir daqiqa: 5 ta ibora. Tinglang, takrorlang — biz aytamiz "
-          "qanday chiqdi.</p>";
+  html += "<p>Salom! Men Bulbulman. Har kuni bir daqiqa: 5 ta ibora. Tinglang, "
+          "takrorlang — men aytaman qanday chiqdi.</p>";
   html += "<p class=\"small\">Savol-javob uchun mikrofon ruxsatini soʻraymiz — "
           "„Ruxsat berish“ni bosing.</p>";
   html += "<label class=\"namerow\">Ismingiz <input class=\"nameinput\" data-field=\"name\" "
@@ -538,6 +573,7 @@ void render_home(std::string& html) {
   html += "<header class=\"top\"><span class=\"deck\">" + esc(deck_title()) +
           "</span><span class=\"streak\">🔥 " + std::to_string(streak_) + " kun</span></header>";
   html += "<section class=\"home\">";
+  html += mascot_svg(want > 0 ? "idle" : "sleepy");
   html += "<p class=\"greet\">Salom, " + esc(display_name()) + "!</p>";
   html += "<nav class=\"path\" aria-label=\"Vaziyatlar\">";
   for (size_t d = 0; d < decks_.size(); d++) {
@@ -588,6 +624,9 @@ void render_profile(std::string& html) {
   html += "<header class=\"top\"><span class=\"deck\">Profil</span><span class=\"streak\">🔥 " +
           std::to_string(streak_) + " kun</span></header>";
   html += "<section class=\"profile\">";
+  html += mascot_svg("idle");
+  html += "<button class=\"btn ghost\" data-action=\"toggle_mute\">" +
+          std::string(muted_ ? "Ovoz: oʼchirilgan 🔇" : "Ovoz: yoqilgan 🔊") + "</button>";
   html += "<label class=\"namerow\">Ism <input class=\"nameinput\" data-field=\"name\" maxlength=\"20\" value=\"" +
           esc(display_name()) + "\" autocomplete=\"off\"></label>";
   html += "<div class=\"stats\">";
@@ -638,6 +677,15 @@ void render_card(std::string& html) {
   if (!hint_done_ && kind_ == Kind::None && !recording_ && !scoring_)
     html += "<p class=\"hint\">Tinglang, keyin takrorlang</p>";
 
+  {
+    std::string mood = "idle";
+    if (recording_) mood = "listening";
+    else if (scoring_) mood = "thinking";
+    else if (kind_ == Kind::Good) mood = "cheer";
+    else if (kind_ == Kind::Close || kind_ == Kind::NotHeard) mood = "retry";
+    html += mascot_svg(mood);
+  }
+
   html += "<div class=\"stars\" aria-hidden=\"true\">" + std::string(stars_html(prog_[i].stage)) + "</div>";
 
   std::string verdict, detail;
@@ -648,7 +696,7 @@ void render_card(std::string& html) {
   } else if (scoring_) {
     verdict = "Tekshirilmoqda…";
   } else if (kind_ == Kind::Good) {
-    verdict = "Yaxshi!";
+    verdict = praise();
   } else if (kind_ == Kind::NotHeard) {
     verdict = "Eshitilmadi — yana bir bor";
   } else if (kind_ == Kind::Close) {
@@ -727,6 +775,7 @@ void render_card(std::string& html) {
 void render_summary(std::string& html) {
   const char* cheer = session_good_ >= 4 ? "Ajoyib!" : (session_good_ >= 2 ? "Zoʼr!" : "Davom etamiz!");
   html += "<section class=\"summary\">";
+  html += mascot_svg("cheer");
   html += "<div class=\"confetti\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i><i></i>"
           "<i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>";
   html += "<h2 class=\"cheer\">" + std::string(cheer) + "</h2>";
@@ -831,15 +880,21 @@ void apply_verdict(int i) {
   int today = js_today();
   if (practice_) {
     if (kind_ == Kind::Good) {
+      combo_++;
       session_good_++;
       js_vibrate(1);
+      js_sfx("good");
     } else if (kind_ == Kind::Close || kind_ == Kind::NotHeard) {
+      combo_ = 0;
       js_vibrate(2);
+      if (kind_ == Kind::Close) js_sfx("close");
     }
     return;
   }
   Prog& p = prog_[i];
   if (kind_ == Kind::Good) {
+    int level_before = deck_level_;
+    combo_++;
     bool was_retry = retried_[i];
     if (was_retry) {
       p.stage = std::max(p.stage, 1);
@@ -853,7 +908,9 @@ void apply_verdict(int i) {
     maybe_level_up();
     save_state();
     js_vibrate(1);
+    js_sfx(deck_level_ > level_before ? "levelup" : "good");
   } else if (kind_ == Kind::Close) {
+    combo_ = 0;
     p.closes++;
     total_closes_++;
     // Stage is never demoted: mastering a phrase cannot be lost by a later
@@ -865,7 +922,9 @@ void apply_verdict(int i) {
     }
     save_state();
     js_vibrate(2);
+    js_sfx("close");
   } else if (kind_ == Kind::NotHeard) {
+    combo_ = 0;
     js_vibrate(2);
   }
 }
@@ -884,6 +943,7 @@ void complete_session() {
     best_streak_ = std::max(best_streak_, streak_);
     total_sessions_++;
     total_good_ += session_good_;
+    if (streak_ == 3 || streak_ == 7 || streak_ == 14 || streak_ == 30) js_sfx("streak");
   }
   screen_ = Screen::Summary;
   queue_.clear();
@@ -982,6 +1042,10 @@ EMSCRIPTEN_KEEPALIVE void sp_set_deck(const char* decks_tsv, const char* phrases
   reset_card_ui();
   flash_.clear();
   load_state();
+  {
+    val sp = val::global("spontalearn");
+    if (!sp.isUndefined()) sp.call<void>("setMuted", muted_);
+  }
   maybe_level_up();
   if (resumed_) screen_ = Screen::Card;
   else if (!welcomed_) screen_ = Screen::Welcome;
@@ -1055,6 +1119,14 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
     queue_.clear();
     reset_card_ui();
     save_state();   // leaving the session abandons it
+    render();
+    return;
+  }
+  if (a == "toggle_mute") {
+    muted_ = !muted_;
+    save_state();
+    val sp = val::global("spontalearn");
+    if (!sp.isUndefined()) sp.call<void>("setMuted", muted_);
     render();
     return;
   }

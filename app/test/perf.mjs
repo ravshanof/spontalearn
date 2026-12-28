@@ -46,7 +46,7 @@ await page.waitForFunction(()=>document.querySelector(".card .en")?.textContent=
 await inject(wav2B64);
 const t2=Date.now();
 await page.click('[data-action="record"]'); await page.waitForSelector('[data-action="stop"]'); await page.click('[data-action="stop"]');
-await page.waitForFunction(()=>document.querySelector(".verdict")?.textContent.trim()==="Yaxshi!",{timeout:60000});
+await page.waitForFunction(()=>["Yaxshi!","Zoʼr!","Ajoyib!"].includes(document.querySelector(".verdict")?.textContent.trim()),{timeout:60000});
 const score2=Date.now()-t2;
 console.log(JSON.stringify({rate, cardMs:card, readyMs:ready, ...info, score1Ms:score1, score2Ms:score2}));
 await browser.close(); server.close();

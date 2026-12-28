@@ -27,10 +27,35 @@ without scores, guilt or a server.
 - Each phrase shows up to three stars from its SRS stage (0, 1, 2, 3+).
 - Home shows mastered count and level as simple pips, not a percentage.
 
+## Sound palette
+
+- Four tiny synthesized cues in `content/audio/sfx/` (24 KB total, built by
+  `tools/make_sfx.py`, precached for offline): `good.mp3` (rising two-note
+  chime), `close.mp3` (soft low blip, never a buzzer), `levelup.mp3` (rising
+  arpeggio on a level-up), `streak.mp3` (fanfare at 3/7/14/30-day milestones).
+- Played through glue's WebAudio engine (`playSfx`), unlocked on the first tap;
+  every audio channel is muted by the Profile "Ovoz" toggle (persisted), and
+  muting silences only sound — visuals still celebrate.
+- Praise escalates honestly with a real combo of consecutive Good verdicts:
+  `Yaxshi!` → `Zoʼr!` (2+) → `Ajoyib!` (4+); a Close or not-heard resets the
+  combo. No random reward is ever given for a wrong answer.
+
+## Mascot: Bulbul
+
+- One character, drawn as an inline SVG with five moods driven by CSS classes:
+  `idle`, `listening` (recording), `thinking` (scoring), `cheer` (Good),
+  `retry` (Close / not heard), `sleepy` (Home when nothing is due).
+- Bulbul speaks in the welcome copy ("Salom! Men Bulbulman…") and is present on
+  home, cards, summary and profile; a warm palette, rounded type and one motion
+  language (pop, hop, breathe, tilt) apply across all screens.
+- Everything honours `prefers-reduced-motion`.
+
 ## Tactile feedback
 
-- Glue exposes `vibrate(pattern)` over `navigator.vibrate` (no-op where
-  unsupported, e.g. iOS browsers).
+- Glue exposes `vibrate(kind)`: inside Telegram it uses
+  `Telegram.WebApp.HapticFeedback` (impactOccurred light/soft/medium,
+  notificationOccurred success) — the only haptic channel that works on iOS;
+  elsewhere it falls back to `navigator.vibrate` (a no-op on iOS browsers).
   - good verdict: short double pulse;
   - close / not heard: one soft pulse;
   - microphone starts: short tick;

@@ -16,11 +16,12 @@ try {
   // Complete the first session: 4 learn cards at level 1. A Good verdict
   // auto-advances; no button tap needed.
   const NEXT = ["I need a doctor.", "How much is this?", "Thank you."];
+  const PRAISE = ["Yaxshi!", "Zoʼr!", "Zoʼr!", "Ajoyib!"];
   for (let n = 0; n < 4; n++) {
     const s = await t.pageState();
     const id = IDS[s.en];
     if (!id) throw new Error("unexpected card: " + JSON.stringify(s));
-    await t.sayB64(B64[id], "Yaxshi!");
+    await t.sayB64(B64[id], PRAISE[n]);
     if (n < 3) {
       await t.page.waitForFunction((want) => document.querySelector(".card .en")?.textContent === want, { timeout: 6000 }, NEXT[n]);
     } else {

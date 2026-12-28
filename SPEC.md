@@ -12,14 +12,15 @@ parent: spontalearn-goal
 projects/spontalearn/
 ├── goal.md                          intent and scope   [goal-and-requirements]
 ├── content/                         decks.json (7 decks, 100 phrases),
-│                                    audio/<id>.mp3 + audio/word/<slug>.mp3
+│                                    audio/<id>.mp3, audio/word/<slug>.mp3,
+│                                    audio/sfx/*.mp3 (4 cues, 24 KB)
 ├── tools/                           make_targets.py, make_audio.py, serve.py, check
 ├── app/                             C++ source, web shell, tests, build.sh
 ├── docs/ops/tailnet.md              hosting runbook
 ├── SPEC.md                          this file          [architecture-design]
 ├── module-pronunciation-check.md    recording -> verdict   [module-design]
 ├── module-learning-flow.md          session, recall, SRS, levels [module-design]
-├── module-motivation.md             streak, stars, feedback [module-design]
+├── module-motivation.md             streak, stars, sfx, mascot, feedback [module-design]
 ├── task-pronunciation-research.md   model choice, settled          [task-spec, done]
 └── task-client-stack.md             first-slice stack proof        [task-spec, draft]
 ```

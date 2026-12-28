@@ -197,6 +197,53 @@
   let chunks = [];
   let autoNextTimer = null;
 
+  // ---- sound palette (offline, tiny) + Telegram haptics ----------------------
+  const SFX = ["good", "close", "levelup", "streak"];
+  let audioCtx = null;
+  const sfxBuffers = {};
+  let sfxMuted = false;
+
+  function unlockAudio() {
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    } catch (e) {}
+  }
+  async function loadSfx() {
+    for (const name of SFX) {
+      try {
+        const res = await fetch("audio/sfx/" + name + ".mp3");
+        if (!res.ok) continue;
+        const ab = await res.arrayBuffer();
+        if (audioCtx) sfxBuffers[name] = await audioCtx.decodeAudioData(ab);
+      } catch (e) {}
+    }
+  }
+  function ensureSfx() {
+    unlockAudio();
+    if (audioCtx && !ensureSfx.started) {
+      ensureSfx.started = true;
+      loadSfx();
+    }
+  }
+
+  function telegramHaptic(kind) {
+    try {
+      const tg = window.Telegram && window.Telegram.WebApp;
+      const h = tg && tg.HapticFeedback;
+      if (!h) return false;
+      if (kind === 1) { h.notificationOccurred("success"); h.impactOccurred("medium"); }
+      else if (kind === 2) { h.impactOccurred("soft"); }
+      else if (kind === 3) { h.impactOccurred("light"); }
+      else { h.impactOccurred("light"); }
+      return true;
+    } catch (e) { return false; }
+  }
+
   window.spontalearn = {
     playAudio(id) {
       new Audio("audio/" + encodeURIComponent(id) + ".mp3").play().catch(() => {
@@ -317,13 +364,42 @@
       const d = new Date();
       return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000);
     },
-    // Tactile feedback: 0 tap, 1 good, 2 close/not heard. No-op if unsupported.
+    // Tactile feedback: 0 tap, 1 good, 2 close/not heard, 3 mic start.
+    // Telegram WebApp HapticFeedback first (works on iOS inside Telegram),
+    // navigator.vibrate otherwise (a no-op on iOS browsers).
     vibrate(kind) {
+      window.__hapticCalls = window.__hapticCalls || [];
+      window.__hapticCalls.push(kind);
+      if (telegramHaptic(kind)) return;
       try {
         if (!navigator.vibrate) return;
         navigator.vibrate(kind === 1 ? [16, 40, 24] : kind === 2 ? [40] : kind === 3 ? [10] : [8]);
       } catch (e) {}
     },
+    // Reward sounds. Called for every event; muted suppresses playback only.
+    playSfx(name) {
+      window.__sfxCalls = window.__sfxCalls || [];
+      window.__sfxCalls.push(name);
+      if (sfxMuted) return;
+      window.__sfxPlayed = (window.__sfxPlayed || 0) + 1;
+      try {
+        ensureSfx();
+        const buf = sfxBuffers[name];
+        if (audioCtx && buf) {
+          const src = audioCtx.createBufferSource();
+          src.buffer = buf;
+          src.connect(audioCtx.destination);
+          src.start();
+        } else if (!audioCtx) {
+          new Audio("audio/sfx/" + encodeURIComponent(name) + ".mp3").play().catch(() => {});
+        }
+      } catch (e) {}
+    },
+    setMuted(m) {
+      sfxMuted = !!m;
+      try { localStorage.setItem("spontalearn:muted", sfxMuted ? "1" : "0"); } catch (e) {}
+    },
+    isMuted() { return sfxMuted; },
     // Called from C++ after a recording: score the last samples for this phrase.
     score(id) {
       const target = targets.get(id);
@@ -372,9 +448,10 @@
   });
 
   app.addEventListener("click", (e) => {
+    unlockAudio();   // first user gesture unlocks WebAudio for the sfx palette
     const el = e.target.closest("[data-action]");
     if (!el || el.disabled || !mod) return;
-    if (navigator.vibrate) { try { navigator.vibrate(8); } catch (e2) {} }
+    window.spontalearn.vibrate(0);
     mod.ccall("sp_action", null, ["string"], [el.dataset.action]);
   });
 

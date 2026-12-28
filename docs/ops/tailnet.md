@@ -20,6 +20,7 @@ tailnet `tail2c793.ts.net`). See `spontalearn-architecture`.
 
 ```bash
 NEUTTS_TELEMETRY=0 .venv/bin/python tools/make_audio.py content/decks.json content/audio  # new clips only
+.venv/bin/python tools/make_sfx.py content/audio/sfx   # 4 synthesized reward sounds
 sh app/build.sh                 # rebuilds dist/ (targets, app, manifests)
 systemctl --user restart spontalearn.service
 ```
@@ -39,6 +40,8 @@ node app/test/decks.mjs         # 7-deck path, unlock, switch, persistence
 node app/test/interrupt.mjs     # interruption-proof resume: walk + 300 fuzz runs
 node app/test/onboarding.mjs    # 2 taps fresh install -> recording, first-card hint
 node app/test/curriculum.mjs 1000  # 1000 random histories, 0 invariant violations (~4.5 min)
+node app/test/reward.mjs        # sfx, combo praise, mascot moods, Telegram haptics, mute
+node app/test/gallery.mjs       # screenshots of every screen+state into dist/gallery/
 sh tools/check-content.sh       # all 100 phrases proved (audio, targets, Uzbek)
 node app/test/fallback.mjs      # no Worker -> main-thread scorer
 node app/test/learning.mjs      # session, SRS, recall, streak (fake clock)
