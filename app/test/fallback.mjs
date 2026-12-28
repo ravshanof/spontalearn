@@ -11,9 +11,8 @@ try {
   await t.waitScorer();
   const threads = await t.page.evaluate(() => document.documentElement.dataset.scorer);
   await t.start();
-  await t.sayB64(wavBase64("good-morning"), "Yaxshi!");
-  const s = await t.pageState();
-  if (s.verdict !== "Yaxshi!") throw new Error("fallback scoring failed: " + JSON.stringify(s));
+  const verdict = await t.sayB64(wavBase64("good-morning"), "Yaxshi!");
+  if (verdict !== "Yaxshi!") throw new Error("fallback scoring failed: " + verdict);
   if (t.errors.length) throw new Error("page errors: " + t.errors.join("; "));
   console.log("fallback ok: no worker -> main-thread scorer ready (" + threads + ") and scored");
 } finally {

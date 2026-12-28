@@ -15,13 +15,23 @@ phrases from memory, spaces reviews over days, and steps difficulty up.
 
 ## Screens
 
-- **Home.** Deck name, current level (1–3), mastered count, streak, and one
-  primary button "Bugungi mashq" with the number of cards waiting. When nothing
-  is due and nothing new is unlocked, a calm "Bugun tayyor — ertaga davom
-  etamiz" line offers "Yana mashq qilish": a free-practice session of up to
-  five unlocked phrases that changes no scheduling state and does not touch the
-  streak.
-- **Card.** One phrase per screen (see Card modes).
+- **Welcome (first run).** One screen explaining the daily minute, the
+  microphone permission and an optional name; "Boshlaymiz" saves the name and
+  goes Home. Not shown again once progress or welcome is saved.
+- **Home.** Deck name, greeting by name, current level (1–3), mastered count,
+  streak, today's line ("Bugun: N ta ibora · ~1 daqiqa" or "Bugun bajarildi ✅
+  — ertaga davom etamiz"), the "Bugungi mashq" button, scorer loading progress
+  while it downloads ("faqat bir marta yuklanadi"), and Profile. When nothing
+  is due and nothing new is unlocked, "Yana mashq qilish" offers a free-practice
+  session of up to five unlocked phrases that changes no scheduling state and
+  does not touch the streak.
+- **Card.** One phrase per screen (see Card modes): a small back arrow in the
+  header, session progress dots, phrase, stars, verdict, Tinglang/Gapiring and
+  one Keyingi/Tugatish button. A learn card autoplays its audio when shown.
+  Recording auto-stops after ~1.2 s of silence once speech was heard (6 s max,
+  4 s if nothing was said), so one tap starts it; a pulsing dot and level bars
+  show it is listening. A Good verdict auto-advances after ~1 s; any manual
+  action disarms that timer.
 - **Summary.** After the last card of a session: gentle celebration, cards
   passed, streak, and a button back home.
 - **Profile.** Reached from home: editable name (saved on device), streak and

@@ -6,6 +6,8 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..")
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "spontalearn-perf-"));
 const wav = path.join(TMP, "one.wav");
 execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(ROOT, "content/audio/good-morning.mp3"), "-ar", "16000", "-ac", "1", wav]);
+const wav2 = path.join(TMP, "two.wav");
+execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(ROOT, "content/audio/need-doctor.mp3"), "-ar", "16000", "-ac", "1", wav2]);
 const DIST=path.join(ROOT,"dist");
 const TYPES={".html":"text/html",".js":"text/javascript",".mjs":"text/javascript",".css":"text/css",".json":"application/json",".wasm":"application/wasm",".mp3":"audio/mpeg",".tsv":"text/plain",".txt":"text/plain"};
 const server=http.createServer((req,res)=>{const rel=decodeURIComponent(req.url.split("?")[0]).replace(/^\/+/,"")||"index.html"; const f=path.join(DIST,rel); if(!fs.existsSync(f)){res.writeHead(404);res.end();return;} res.writeHead(200,{"content-type":TYPES[path.extname(f)]||"application/octet-stream","content-length":fs.statSync(f).size}); fs.createReadStream(f).pipe(res);});
@@ -31,11 +33,16 @@ const ready=Date.now()-t;
 await page.click('[data-action="start"]'); await page.waitForSelector(".card .en", {timeout:10000});
 const info=await page.evaluate(()=>({iso:crossOriginIsolated, threads:document.documentElement.dataset.threads, hw:navigator.hardwareConcurrency}));
 const wavB64=fs.readFileSync(wav).toString("base64");
-await page.evaluate((b64)=>{const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);window.__recBytes=u.buffer;}, wavB64);
+const wav2B64=fs.readFileSync(wav2).toString("base64");
+const inject=async(b64)=>{await page.evaluate((s)=>{const bin=atob(s);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);window.__recBytes=u.buffer;}, b64);};
+await inject(wavB64);
 const t1=Date.now();
 await page.click('[data-action="record"]'); await page.waitForSelector('[data-action="stop"]'); await page.click('[data-action="stop"]');
 await page.waitForFunction(()=>document.querySelector(".verdict")?.textContent.trim()==="Yaxshi!",{timeout:120000});
 const score1=Date.now()-t1;
+// Wait for the Good auto-advance to the second learn card, then score that one warm.
+await page.waitForFunction(()=>document.querySelector(".card .en")?.textContent==="I need a doctor.",{timeout:6000});
+await inject(wav2B64);
 const t2=Date.now();
 await page.click('[data-action="record"]'); await page.waitForSelector('[data-action="stop"]'); await page.click('[data-action="stop"]');
 await page.waitForFunction(()=>document.querySelector(".verdict")?.textContent.trim()==="Yaxshi!",{timeout:60000});

@@ -25,8 +25,7 @@ try {
     model: (await fetch("pronunciada/models/model.onnx")).status,
   }));
   await t.start();
-  await t.sayB64(wavBase64("good-morning"), "Yaxshi!");
-  const verdict = (await t.pageState()).verdict;
+  const verdict = await t.sayB64(wavBase64("good-morning"), "Yaxshi!");
 
   console.log(JSON.stringify({ cached, manifestCount, offlineAssets, verdict }, null, 2));
   if (cached !== manifestCount + 3) throw new Error(`cached ${cached}, expected ${manifestCount} + 3`);

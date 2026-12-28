@@ -1,4 +1,4 @@
-// Verdicts end-to-end: good / close + pointer / not heard, with haptics.
+// Verdicts end-to-end: close + pointer / not heard / good (auto-advances), haptics.
 import fs from "node:fs";
 import path from "node:path";
 import { setup, ROOT, wavBase64 } from "./harness.mjs";
@@ -17,22 +17,32 @@ try {
   const good = wavBase64("good-morning");
   const wrong = fs.readFileSync(path.join(ROOT, "prototype/pronunciada-browser/samples/en.wav")).toString("base64");
 
-  await t.sayB64(good, "Yaxshi!");
-  const g = await t.pageState();
-  if (g.en !== "Good morning.") throw new Error("good: english not revealed? " + JSON.stringify(g));
-
-  await t.sayB64(wrong, "Yana bir bor");
-  const c = await t.pageState();
+  // Wrong attempt: close + pointer; no auto-advance.
+  let v = await t.sayB64(wrong, "Yana bir bor");
+  let c = await t.pageState();
   if (!c.detail.includes("Good")) throw new Error("close pointer missing: " + JSON.stringify(c));
+  await new Promise((r) => setTimeout(r, 1300));
+  c = await t.pageState();
+  if (c.en !== "Good morning.") throw new Error("close should not auto-advance: " + JSON.stringify(c));
 
-  await t.sayB64(silence.toString("base64"), "Eshitilmadi — yana bir bor");
+  // Silence: not heard; no auto-advance.
+  v = await t.sayB64(silence.toString("base64"), "Eshitilmadi — yana bir bor");
+  await new Promise((r) => setTimeout(r, 1300));
+  c = await t.pageState();
+  if (c.en !== "Good morning.") throw new Error("not-heard should not auto-advance: " + JSON.stringify(c));
+
+  // Good: verdict, then auto-advance to the next card without tapping anything.
+  v = await t.sayB64(good, "Yaxshi!");
+  await t.page.waitForFunction(() => document.querySelector(".card .en")?.textContent === "I need a doctor.", { timeout: 5000 });
+  const back = await t.page.evaluate(() => [...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "←"));
+  if (!back) throw new Error("back arrow missing");
 
   const vibes = await t.page.evaluate(() => window.__vibrations);
   if (!JSON.stringify(vibes).includes("[16,40,24]") || !JSON.stringify(vibes).includes("[40]")) {
     throw new Error("haptics not fired: " + JSON.stringify(vibes));
   }
   if (t.errors.length) throw new Error("page errors: " + t.errors.join("; "));
-  console.log("verdicts ok: good / close + pointer / not heard; haptics fired");
+  console.log("verdicts ok: close + pointer, not heard, good auto-advances; haptics fired");
 } finally {
   await t.close();
 }

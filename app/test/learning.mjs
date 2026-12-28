@@ -13,15 +13,20 @@ try {
   await t.waitScorer();
   await t.start();
 
-  // Complete the first session: 4 learn cards at level 1.
+  // Complete the first session: 4 learn cards at level 1. A Good verdict
+  // auto-advances; no button tap needed.
+  const NEXT = ["I need a doctor.", "How much is this?", "Thank you."];
   for (let n = 0; n < 4; n++) {
     const s = await t.pageState();
     const id = IDS[s.en];
     if (!id) throw new Error("unexpected card: " + JSON.stringify(s));
     await t.sayB64(B64[id], "Yaxshi!");
-    await t.page.click('[data-action="next"]');
+    if (n < 3) {
+      await t.page.waitForFunction((want) => document.querySelector(".card .en")?.textContent === want, { timeout: 6000 }, NEXT[n]);
+    } else {
+      await t.page.waitForSelector(".summary", { timeout: 6000 });
+    }
   }
-  await t.page.waitForSelector(".summary");
   let sum = await t.pageState();
   if (!sum.text.includes("Ajoyib!") || !sum.text.includes("4 ta ibora") || !sum.text.includes("🔥 1 kun")) {
     throw new Error("summary wrong: " + sum.text);
@@ -38,7 +43,7 @@ try {
   await t.page.click('[data-action="home"]');
   await t.page.waitForSelector(".home");
   let h0 = await t.pageState();
-  if (!h0.text.includes("Yana mashq qilish") || h0.text.includes("Bugungi mashq")) throw new Error("same-day home wrong: " + h0.text);
+  if (!h0.text.includes("Yana mashq qilish") || !h0.text.includes("Bugun bajarildi") || h0.text.includes("Bugungi mashq")) throw new Error("same-day home wrong: " + h0.text);
   await t.page.click('[data-action="practice"]');
   await t.page.waitForSelector(".card");
   await t.page.click('[data-action="home"]');
@@ -49,7 +54,7 @@ try {
   await t.setDayOffset(1);
   await t.goto();
   let home = await t.pageState();
-  if (!home.text.includes("Bugungi mashq: 4 ta ibora") || !home.text.includes("🔥 1 kun")) throw new Error("home next day wrong: " + home.text);
+  if (!home.text.includes("Bugun: 4 ta ibora") || !home.text.includes("🔥 1 kun")) throw new Error("home next day wrong: " + home.text);
   await t.waitScorer();
   await t.start();
   let card = await t.pageState();
@@ -63,8 +68,10 @@ try {
   if (st.phrases["good-morning"].stage !== 2 || st.phrases["good-morning"].due !== baseDay + 1 + 3) {
     throw new Error("recall pass did not schedule +3 days: " + JSON.stringify(st.phrases["good-morning"]));
   }
-  // Skip through the rest of the session.
-  for (let n = 0; n < 4; n++) await t.page.click('[data-action="next"]');
+  // Good auto-advances to the next recall card (Uzbek cue only).
+  await t.page.waitForFunction(() => document.querySelector(".card .uz.big")?.textContent === "Menga şifokor kerak.", { timeout: 6000 });
+  // Skip through the rest of the session (3 remaining cards).
+  for (let n = 0; n < 3; n++) await t.page.click('[data-action="next"]');
   await t.page.waitForSelector(".summary");
   sum = await t.pageState();
   if (!sum.text.includes("🔥 2 kun")) throw new Error("streak did not reach 2: " + sum.text);
@@ -79,7 +86,9 @@ try {
   const byUz = { "Xayrli tong.": "good-morning", "Menga şifokor kerak.": "need-doctor", "Bu qancha turadi?": "how-much", "Rahmat.": "thank-you" };
   const nextId = byUz[s2.uz || ""];
   await t.sayB64(B64[nextId], "Yaxshi!");
-  for (let n = 0; n < 4; n++) await t.page.click('[data-action="next"]');
+  // Good auto-advances; skip the remaining 3 cards.
+  await new Promise((r) => setTimeout(r, 1400));
+  for (let n = 0; n < 3; n++) await t.page.click('[data-action="next"]');
   await t.page.waitForSelector(".summary");
   sum = await t.pageState();
   if (!sum.text.includes("🔥 1 kun")) throw new Error("streak should restart at 1 after a gap: " + sum.text);

@@ -195,12 +195,25 @@
 
   let recorder = null;
   let chunks = [];
+  let autoNextTimer = null;
 
   window.spontalearn = {
     playAudio(id) {
       new Audio("audio/" + encodeURIComponent(id) + ".mp3").play().catch(() => {
         if (mod) mod.ccall("sp_set_error", null, ["string"], ["Audio ochilmadi"]);
       });
+    },
+    // Quiet autoplay for a new learn card: if the browser blocks it, the
+    // learner just taps Tinglang.
+    autoplayAudio(id) {
+      try { new Audio("audio/" + encodeURIComponent(id) + ".mp3").play().catch(() => {}); } catch (e) {}
+    },
+    // Auto-advance timer armed by C++ after a Good verdict; C++ re-checks.
+    scheduleAutoNext() {
+      clearTimeout(autoNextTimer);
+      autoNextTimer = setTimeout(() => {
+        if (mod) mod.ccall("sp_auto_advance", null, [], []);
+      }, 1000);
     },
     async startRecording() {
       if (recorder) return;
@@ -210,8 +223,14 @@
         });
         const rec = new MediaRecorder(stream);
         chunks = [];
+        let active = true;
+        let audioCtx = null;
+        let timer = null;
         rec.ondataavailable = (e) => chunks.push(e.data);
         rec.onstop = async () => {
+          active = false;
+          if (timer) clearInterval(timer);
+          if (audioCtx) { try { audioCtx.close(); } catch (e) {} }
           stream.getTracks().forEach((t) => t.stop());
           try {
             const samples = await decodeTo16k(await new Blob(chunks).arrayBuffer());
@@ -222,14 +241,42 @@
             mod._free(ptr);
           } catch (e) {
             console.error(e);
-            mod.ccall("sp_set_error", null, ["string"], ["Yozuv oqilmadi"]);
+            mod.ccall("sp_set_error", null, ["string"], ["Yozuv oqilmadi — yana urinib koʼring"]);
           }
         };
         rec.start();
         recorder = rec;
+        // Auto-stop: after ~1.2 s of silence once speech was heard, or 6 s max
+        // (4 s if nothing was said at all). Manual stop still works.
+        try {
+          audioCtx = new AudioContext();
+          const source = audioCtx.createMediaStreamSource(stream);
+          const analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 1024;
+          source.connect(analyser);
+          const buf = new Float32Array(analyser.fftSize);
+          let said = false;
+          let silentMs = 0;
+          const startedAt = Date.now();
+          timer = setInterval(() => {
+            if (!active) return;
+            analyser.getFloatTimeDomainData(buf);
+            let sum = 0;
+            for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+            const rms = Math.sqrt(sum / buf.length);
+            if (rms > 0.02) { said = true; silentMs = 0; }
+            else if (said) { silentMs += 100; }
+            const elapsed = Date.now() - startedAt;
+            if ((said && silentMs >= 1200) || elapsed >= 6000 || (!said && elapsed >= 4000)) {
+              if (active) { recorder = null; rec.stop(); }
+            }
+          }, 100);
+        } catch (e) {
+          // no analyser (e.g. fake stream): the learner stops with the button
+        }
       } catch (e) {
         console.error(e);
-        mod.ccall("sp_set_error", null, ["string"], ["Mikrofon ochilmadi"]);
+        mod.ccall("sp_set_error", null, ["string"], ["Mikrofon kerak — brauzerda ruxsat bering"]);
       }
     },
     stopRecording() {
@@ -258,7 +305,7 @@
     vibrate(kind) {
       try {
         if (!navigator.vibrate) return;
-        navigator.vibrate(kind === 1 ? [16, 40, 24] : kind === 2 ? [40] : [8]);
+        navigator.vibrate(kind === 1 ? [16, 40, 24] : kind === 2 ? [40] : kind === 3 ? [10] : [8]);
       } catch (e) {}
     },
     // Called from C++ after a recording: score the last samples for this phrase.

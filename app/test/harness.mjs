@@ -79,7 +79,7 @@ export async function setup({ fixtures = {}, url = null } = {}) {
   });
 
   const pageState = () => page.evaluate(() => ({
-    screen: document.querySelector(".home") ? "home" : document.querySelector(".summary") ? "summary" : document.querySelector(".profile") ? "profile" : document.querySelector(".card") ? "card" : "loading",
+    screen: document.querySelector(".welcome") ? "welcome" : document.querySelector(".home") ? "home" : document.querySelector(".summary") ? "summary" : document.querySelector(".profile") ? "profile" : document.querySelector(".card") ? "card" : "loading",
     text: document.getElementById("app").innerText,
     verdict: document.querySelector(".verdict")?.textContent.trim() || "",
     detail: document.querySelector(".detail")?.textContent.trim() || "",
@@ -90,9 +90,16 @@ export async function setup({ fixtures = {}, url = null } = {}) {
     stored: localStorage.getItem("spontalearn:progress"),
   }));
 
-  async function goto(url = base) {
+  async function goto(url = base, { skipWelcome = true } = {}) {
     await page.goto(url, { waitUntil: "networkidle0" });
-    await page.waitForFunction(() => document.querySelector(".home") !== null || document.querySelector(".card") !== null, { timeout: 20000 });
+    await page.waitForFunction(() => document.querySelector(".home") !== null || document.querySelector(".card") !== null || document.querySelector(".welcome") !== null, { timeout: 20000 });
+    if (skipWelcome) {
+      const hasWelcome = await page.evaluate(() => !!document.querySelector(".welcome"));
+      if (hasWelcome) {
+        await page.click('[data-action="welcome_done"]');
+        await page.waitForSelector(".home", { timeout: 10000 });
+      }
+    }
   }
   async function waitScorer() {
     await page.waitForFunction(() => document.documentElement.dataset.scorer === "ready", { timeout: 240000 });
@@ -119,6 +126,7 @@ export async function setup({ fixtures = {}, url = null } = {}) {
         return v && v !== "Gapiring…" && v !== "Tekshirilmoqda…";
       }, { timeout });
     }
+    return page.evaluate(() => document.querySelector(".verdict")?.textContent.trim() || "");
   }
   async function setDayOffset(d) { await page.evaluate((x) => window.__setDayOffset(x), d); }
   const close = async () => { await browser.close(); if (server) server.close(); };

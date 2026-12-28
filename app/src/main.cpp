@@ -41,7 +41,7 @@ constexpr int kIntervals[4] = {1, 3, 7, 14};   // days after stage 1..4
 constexpr int kMaxStage = 4;
 
 enum class Kind { None, NotHeard, Good, Close };
-enum class Screen { Home, Card, Summary, Profile };
+enum class Screen { Welcome, Home, Card, Summary, Profile };
 
 struct Phrase {
   std::string id;
@@ -69,6 +69,7 @@ std::string name_;
 int total_sessions_ = 0;
 int total_good_ = 0;
 int total_closes_ = 0;
+bool welcomed_ = false;
 
 // Session.
 Screen screen_ = Screen::Home;
@@ -78,6 +79,7 @@ std::vector<bool> retried_;   // phrase already requeued once this session
 int session_good_ = 0;
 int session_cards_ = 0;
 bool practice_ = false;   // free practice ("Yana mashq qilish"): no SRS/streak changes
+bool auto_armed_ = false; // Good verdict: waiting for the auto-advance timer
 
 // Card / check state.
 bool recording_ = false;
@@ -186,6 +188,7 @@ void load_state() {
   total_sessions_ = 0;
   total_good_ = 0;
   total_closes_ = 0;
+  welcomed_ = false;
   val sp = val::global("spontalearn");
   if (sp.isUndefined()) return;
   std::string saved = sp.call<std::string>("loadProgress");
@@ -193,6 +196,8 @@ void load_state() {
   try {
     json j = json::parse(saved);
     if (j.is_array()) {   // old format: array of mastered ids
+      if (j.empty()) return;   // fresh install: no saved progress yet
+      welcomed_ = true;        // existing progress means they already started
       for (const auto& id : j) {
         if (!id.is_string()) continue;
         for (size_t i = 0; i < phrases_.size(); i++)
@@ -208,6 +213,7 @@ void load_state() {
     streak_ = j.value("streak", 0);
     best_streak_ = j.value("best", 0);
     last_day_ = j.value("last_day", -1);
+    welcomed_ = j.value("welcomed", true);
     name_ = j.value("name", "");
     total_sessions_ = j.value("sessions", 0);
     total_good_ = j.value("good_total", 0);
@@ -237,6 +243,7 @@ void save_state() {
   j["best"] = best_streak_;
   j["last_day"] = last_day_;
   j["name"] = name_;
+  j["welcomed"] = welcomed_;
   j["sessions"] = total_sessions_;
   j["good_total"] = total_good_;
   j["close_total"] = total_closes_;
@@ -334,6 +341,46 @@ const char* stars_html(int stage) {
   return kStars[n];
 }
 
+void render();
+void complete_session();
+
+void maybe_autoplay_current() {
+  if (screen_ != Screen::Card) return;
+  int i = queue_[qpos_];
+  if (is_recall(i)) return;   // recall cards hide the English on purpose
+  val sp = val::global("spontalearn");
+  if (!sp.isUndefined()) sp.call<void>("autoplayAudio", phrases_[i].id);
+}
+
+void go_next() {
+  auto_armed_ = false;
+  if (screen_ != Screen::Card) return;
+  qpos_++;
+  if (qpos_ >= static_cast<int>(queue_.size())) {
+    complete_session();
+    render();
+    return;
+  }
+  reset_card_ui();
+  maybe_autoplay_current();
+  render();
+}
+
+void render_welcome(std::string& html) {
+  html += "<section class=\"welcome\">";
+  html += "<div class=\"welcome-emoji\" aria-hidden=\"true\">👋</div>";
+  html += "<h1>Spontalearn</h1>";
+  html += "<p>Har kuni bir daqiqa: 5 ta ibora. Tinglang, takrorlang — biz aytamiz "
+          "qanday chiqdi.</p>";
+  html += "<p class=\"small\">Savol-javob uchun mikrofon ruxsatini soʻraymiz — "
+          "„Ruxsat berish“ni bosing.</p>";
+  html += "<label class=\"namerow\">Ismingiz <input class=\"nameinput\" data-field=\"name\" "
+          "maxlength=\"20\" value=\"" + esc(name_) + "\" autocomplete=\"off\" "
+          "placeholder=\"Oʻquvchi\"></label>";
+  html += "<button class=\"btn primary big\" data-action=\"welcome_done\">Boshlaymiz</button>";
+  html += "</section>";
+}
+
 void render_home(std::string& html) {
   int today = js_today();
   int due = due_count(today);
@@ -352,11 +399,23 @@ void render_home(std::string& html) {
   html += "<p class=\"progress-line\">Oʼzlashtirildi: " + std::to_string(mastered_total()) +
           " / " + std::to_string(phrases_.size()) + "</p>";
   if (want > 0) {
-    html += "<p class=\"due-line\">Bugungi mashq: " + std::to_string(want) + " ta ibora</p>";
+    html += "<p class=\"due-line\">Bugun: " + std::to_string(want) + " ta ibora · " +
+            std::string(want >= 3 ? "~1 daqiqa" : "~30 soniya") + "</p>";
     html += "<button class=\"btn primary big\" data-action=\"start\">Bugungi mashq</button>";
   } else {
-    html += "<p class=\"due-line calm\">Bugun tayyor — ertaga davom etamiz</p>";
+    html += "<p class=\"due-line calm\">Bugun bajarildi ✅ — ertaga davom etamiz</p>";
     html += "<button class=\"btn big\" data-action=\"practice\">Yana mashq qilish</button>";
+  }
+  if (!scorer_ready_) {
+    if (!scorer_error_.empty()) {
+      html += "<p class=\"status\">Tekshiruv yuklanmadi — qayta urinib koʼring</p>";
+      html += "<button class=\"btn\" data-action=\"retry_scorer\">Qayta urinish</button>";
+      if (debug_) html += "<p class=\"status\">" + esc(scorer_error_) + "</p>";
+    } else {
+      html += "<p class=\"status\">Tekshiruv yuklanmoqda…";
+      if (!scorer_progress_.empty()) html += " " + esc(scorer_progress_);
+      html += " <span class=\"small\">(faqat bir marta yuklanadi)</span></p>";
+    }
   }
   html += "<button class=\"btn ghost\" data-action=\"profile\">Profil</button>";
   html += "</section>";
@@ -392,8 +451,13 @@ void render_card(std::string& html) {
   bool recall = is_recall(i);
   bool hide_en = recall && !revealed_;
 
-  html += "<header class=\"top\"><span class=\"deck\">" + esc(deck_title_) +
-          "</span><span class=\"counter\">" + std::to_string(qpos_ + 1) + " / " +
+  html += "<header class=\"top\">";
+  html += "<button class=\"back\" data-action=\"home\" aria-label=\"Orqaga\">←</button>";
+  html += "<span class=\"deck\">" + esc(deck_title_) + "</span>";
+  html += "<span class=\"dots\" aria-hidden=\"true\">";
+  for (size_t k = 0; k < queue_.size(); k++)
+    html += std::string("<i class=\"dot") + (static_cast<int>(k) < qpos_ ? " done" : (static_cast<int>(k) == qpos_ ? " now" : "")) + "\"></i>";
+  html += "</span><span class=\"counter\" hidden>" + std::to_string(qpos_ + 1) + " / " +
           std::to_string(queue_.size()) + "</span></header>";
 
   std::string cls = "card";
@@ -414,7 +478,7 @@ void render_card(std::string& html) {
   if (!flash_.empty()) {
     verdict = flash_;
   } else if (recording_) {
-    verdict = "Gapiring…";
+    verdict = "";   // rendered below as a live listening indicator
   } else if (scoring_) {
     verdict = "Tekshirilmoqda…";
   } else if (kind_ == Kind::Good) {
@@ -427,8 +491,14 @@ void render_card(std::string& html) {
     if (!pointer_sound_.empty()) detail += " · /" + pointer_sound_ + "/";
     if (pointer_omitted_) detail += " — aytilmadi";
   }
-  html += "<div class=\"verdict\" aria-live=\"polite\">" + esc(verdict) +
-          "</div><div class=\"detail\">" + esc(detail) + "</div>";
+  if (recording_ && flash_.empty()) {
+    html += "<div class=\"verdict\" aria-live=\"polite\"><span class=\"rec\">"
+            "<span class=\"rec-dot\"></span>Gapiring…"
+            "<span class=\"bars\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i></span></span></div>";
+  } else {
+    html += "<div class=\"verdict\" aria-live=\"polite\">" + esc(verdict) + "</div>";
+  }
+  html += "<div class=\"detail\">" + esc(detail) + "</div>";
 
   html += "<div class=\"actions\">";
   if (!hide_en) html += "<button class=\"btn\" data-action=\"play\">Tinglang</button>";
@@ -441,9 +511,8 @@ void render_card(std::string& html) {
   }
   html += "</div>";
 
-  html += "<nav class=\"nav\">";
-  html += "<button class=\"btn ghost\" data-action=\"home\">Chiqish</button>";
   bool last = qpos_ + 1 >= static_cast<int>(queue_.size());
+  html += "<nav class=\"nav one\">";
   html += "<button class=\"btn ghost\" data-action=\"next\">" +
           std::string(last ? "Tugatish" : "Keyingi") + "</button>";
   html += "</nav>";
@@ -508,6 +577,8 @@ void render() {
   std::string html;
   if (phrases_.empty()) {
     html = "<p class=\"status\">" + esc(flash_.empty() ? "Yuklanmoqda…" : flash_) + "</p>";
+  } else if (screen_ == Screen::Welcome) {
+    render_welcome(html);
   } else if (screen_ == Screen::Home) {
     render_home(html);
   } else if (screen_ == Screen::Card) {
@@ -637,22 +708,29 @@ extern "C" {
 
 EMSCRIPTEN_KEEPALIVE void sp_init() { render(); }
 
+// Background scorer updates repaint Home/Card, but never while the learner is
+// typing a name on Welcome/Profile (a repaint would replace the input).
+void render_if_not_typing() {
+  if (screen_ == Screen::Welcome || screen_ == Screen::Profile) return;
+  render();
+}
+
 EMSCRIPTEN_KEEPALIVE void sp_set_scorer_ready(int threads) {
   (void)threads;
   scorer_ready_ = true;
   scorer_error_.clear();
   scorer_progress_.clear();
-  render();
+  render_if_not_typing();
 }
 
 EMSCRIPTEN_KEEPALIVE void sp_set_scorer_progress(const char* text) {
   scorer_progress_ = text ? text : "";
-  render();
+  render_if_not_typing();
 }
 
 EMSCRIPTEN_KEEPALIVE void sp_set_scorer_error(const char* message) {
   scorer_error_ = message ? message : "xato";
-  render();
+  render_if_not_typing();
 }
 
 // Calibration aid: ?debug=1 shows the internal probabilities and lets the
@@ -690,6 +768,7 @@ EMSCRIPTEN_KEEPALIVE void sp_set_deck(const char* tsv) {
   flash_.clear();
   load_state();
   maybe_level_up();
+  if (!welcomed_) screen_ = Screen::Welcome;
   render();
 }
 
@@ -697,6 +776,7 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
   std::string a = action ? action : "";
   flash_.clear();
   if (phrases_.empty()) { render(); return; }
+  if (a != "next") auto_armed_ = false;
 
   if (a == "copy") {
     val sp = val::global("spontalearn");
@@ -705,7 +785,14 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
   }
   if (a == "start") {
     build_session();
-    if (!queue_.empty()) screen_ = Screen::Card;
+    if (!queue_.empty()) { screen_ = Screen::Card; maybe_autoplay_current(); }
+    render();
+    return;
+  }
+  if (a == "welcome_done") {
+    welcomed_ = true;
+    save_state();
+    screen_ = Screen::Home;
     render();
     return;
   }
@@ -719,7 +806,7 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
   }
   if (a == "practice") {
     build_practice();
-    if (!queue_.empty()) screen_ = Screen::Card;
+    if (!queue_.empty()) { screen_ = Screen::Card; maybe_autoplay_current(); }
     render();
     return;
   }
@@ -738,15 +825,7 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
     return;
   }
   if (a == "next") {
-    if (screen_ != Screen::Card) return;
-    qpos_++;
-    if (qpos_ >= static_cast<int>(queue_.size())) {
-      complete_session();
-      render();
-      return;
-    }
-    reset_card_ui();
-    render();
+    go_next();
     return;
   }
   if (screen_ != Screen::Card) { render(); return; }
@@ -761,6 +840,7 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
     scoring_ = false;
     last_raw_.clear();
     clear_verdict();
+    js_vibrate(3);
     render();
     js_call("startRecording");
   } else if (a == "stop") {
@@ -815,8 +895,20 @@ EMSCRIPTEN_KEEPALIVE void sp_on_result(const char* result_json, double seconds) 
       val sp = val::global("spontalearn");
       if (!sp.isUndefined()) sp.call<void>("playAudio", phrases_[i].id);
     }
+    if (kind_ == Kind::Good && !debug_) {
+      auto_armed_ = true;
+      val sp = val::global("spontalearn");
+      if (!sp.isUndefined()) sp.call<void>("scheduleAutoNext");
+    }
   }
   render();
+}
+
+// Called by glue.js after the short "Yaxshi!" celebration; only advances if
+// the Good verdict is still the current state (manual taps disarm it).
+EMSCRIPTEN_KEEPALIVE void sp_auto_advance() {
+  if (!auto_armed_ || screen_ != Screen::Card || kind_ != Kind::Good) return;
+  go_next();
 }
 
 EMSCRIPTEN_KEEPALIVE void sp_set_name(const char* name) {
@@ -826,7 +918,9 @@ EMSCRIPTEN_KEEPALIVE void sp_set_name(const char* name) {
   if (n.size() > 20) n = n.substr(0, 20);
   name_ = n;
   save_state();
-  render();
+  // On Welcome the input already shows the name; re-rendering mid-blur would
+  // replace the button before its click lands.
+  if (screen_ != Screen::Welcome) render();
 }
 
 EMSCRIPTEN_KEEPALIVE void sp_set_error(const char* message) {

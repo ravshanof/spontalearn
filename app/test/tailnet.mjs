@@ -15,11 +15,11 @@ try {
   const cached = await t.page.evaluate(async () => { const keys = await caches.keys(); const name = keys.find((k) => k.startsWith("spontalearn-")); return (await (await caches.open(name)).keys()).length; });
   const info = await t.page.evaluate(() => ({ url: location.href, secure: window.isSecureContext }));
   await t.start();
-  await t.sayB64(wavBase64("good-morning"), "Yaxshi!");
-  const s = await t.pageState();
-  console.log(JSON.stringify({ ...info, cached, card: s.en, verdict: s.verdict }, null, 2));
+  const s0 = await t.pageState();
+  const verdict = await t.sayB64(wavBase64("good-morning"), "Yaxshi!");
+  console.log(JSON.stringify({ ...info, cached, card: s0.en, verdict }, null, 2));
   if (cached !== manifestCount + 3) throw new Error(`cached ${cached}, expected ${manifestCount} + 3`);
-  if (s.verdict !== "Yaxshi!") throw new Error("verdict wrong");
+  if (verdict !== "Yaxshi!") throw new Error("verdict wrong");
   if (t.errors.length) throw new Error("page errors: " + t.errors.join("; "));
   console.log("tailnet ok");
 } finally {

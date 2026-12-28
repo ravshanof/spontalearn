@@ -33,6 +33,7 @@ without scores, guilt or a server.
   unsupported, e.g. iOS browsers).
   - good verdict: short double pulse;
   - close / not heard: one soft pulse;
+  - microphone starts: short tick;
   - primary button tap: tiny tick.
 - When the app later runs inside Telegram, the same calls map to Telegram's
   HapticFeedback (glue concern, no C++ change).

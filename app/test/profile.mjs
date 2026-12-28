@@ -19,7 +19,7 @@ try {
   await t.goto();
   await t.waitScorer();
   const home = await t.pageState();
-  for (const s of ["Salom, Oydin!", "Daraja 2", "Oʼzlashtirildi: 3 / 10", "🔥 7 kun", "Bugungi mashq: 5 ta ibora"]) {
+  for (const s of ["Salom, Oydin!", "Daraja 2", "Oʼzlashtirildi: 3 / 10", "🔥 7 kun", "Bugun: 5 ta ibora"]) {
     if (!home.text.includes(s)) throw new Error("home missing " + JSON.stringify(s) + ": " + home.text);
   }
   await t.goto();
@@ -57,7 +57,7 @@ try {
   await t.goto();
   await t.waitScorer();
   const migrated = await t.pageState();
-  if (!migrated.text.includes("Bugungi mashq: 4 ta ibora")) throw new Error("legacy progress did not migrate to due today (2 due + 2 new): " + migrated.text);
+  if (!migrated.text.includes("Bugun: 4 ta ibora")) throw new Error("legacy progress did not migrate to due today (2 due + 2 new): " + migrated.text);
 
   if (t.errors.length) throw new Error("page errors: " + t.errors.join("; "));
   console.log("profile ok: level-up, hint drop, stars, stats, editable name, v1 migration");

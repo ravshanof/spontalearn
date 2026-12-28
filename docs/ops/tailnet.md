@@ -32,6 +32,9 @@ change incompatibly.
 ```bash
 node app/test/smoke.mjs         # shell + phone viewport
 node app/test/score.mjs         # good / close / not heard verdicts
+node app/test/welcome.mjs       # first run welcome, name, mic guidance
+node app/test/autostop.mjs      # recording auto-stops on silence
+node app/test/fallback.mjs      # no Worker -> main-thread scorer
 node app/test/learning.mjs      # session, SRS, recall, streak (fake clock)
 node app/test/profile.mjs       # profile stats, level-up, hint drop, rename
 node app/test/debug.mjs         # ?debug=1 hidden by default

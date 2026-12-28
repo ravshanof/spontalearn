@@ -126,3 +126,31 @@ body {
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
 .stat-v { font-size: 1.3rem; font-weight: 700; }
 .stat-l { color: var(--muted); font-size: .85rem; }
+
+/* UX core loop (card 69) */
+.back { background: none; border: 0; color: var(--fg); font-size: 1.35rem; line-height: 1; padding: 6px 10px 6px 2px; cursor: pointer; touch-action: manipulation; }
+.top .deck { flex: 1; }
+.dots { display: inline-flex; gap: 5px; align-items: center; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: inline-block; }
+.dot.now { background: var(--accent); transform: scale(1.25); }
+.dot.done { background: var(--accent); opacity: .55; }
+.nav.one { grid-template-columns: 1fr; }
+.rec { display: inline-flex; align-items: center; gap: 10px; }
+.rec-dot { width: 12px; height: 12px; border-radius: 50%; background: #e5484d; animation: pulse 1s ease-in-out infinite; }
+.bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }
+.bars i { width: 4px; background: var(--accent); border-radius: 2px; height: 6px; animation: bar 0.7s ease-in-out infinite alternate; }
+.bars i:nth-child(2) { animation-delay: .15s; }
+.bars i:nth-child(3) { animation-delay: .3s; }
+.bars i:nth-child(4) { animation-delay: .45s; }
+@keyframes pulse { 50% { opacity: .35; } }
+@keyframes bar { from { height: 5px; } to { height: 18px; } }
+@media (prefers-reduced-motion: reduce) {
+  .rec-dot, .bars i { animation: none; }
+}
+
+/* First run welcome (card 70) */
+.welcome { display: flex; flex-direction: column; gap: 14px; padding-top: 8px; }
+.welcome-emoji { font-size: 2.4rem; }
+.welcome h1 { margin: 0; font-size: 1.8rem; }
+.welcome p { margin: 0; font-size: 1.05rem; }
+.small { font-size: .88rem; color: var(--muted); }
