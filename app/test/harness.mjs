@@ -39,7 +39,7 @@ export async function waitAllCached(page, expected, timeoutMs = 120000) {
   }
 }
 
-export async function setup({ fixtures = {}, url = null } = {}) {
+export async function setup({ fixtures = {}, url = null, startDeck = null } = {}) {
   let server = null;
   let base = url;
   if (!url) {
@@ -72,6 +72,19 @@ export async function setup({ fixtures = {}, url = null } = {}) {
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
+  if (startDeck) {
+    // Existing tests that exercise the phrase flow start in a chosen deck
+    // (the "Birinchi qadam" beginner deck is the fresh-install default).
+    await page.evaluateOnNewDocument((deck) => {
+      try {
+        if (!localStorage.getItem("spontalearn:progress")) {
+          localStorage.setItem("spontalearn:progress", JSON.stringify({
+            v: 3, welcomed: true, deck, goal: deck, level: 1, levels: { [deck]: 1 },
+          }));
+        }
+      } catch (e) {}
+    }, startDeck);
+  }
   await page.evaluateOnNewDocument(() => {
     window.__played = [];
     window.Audio = class { constructor(s) { this.src = s; } play() { window.__played.push(this.src); return Promise.resolve(); } };
@@ -105,6 +118,9 @@ export async function setup({ fixtures = {}, url = null } = {}) {
     en: document.querySelector(".card .en")?.textContent || null,
     uz: document.querySelector(".card .uz")?.textContent || null,
     cue: document.querySelector(".card .cue")?.textContent || null,
+    listen: !!document.querySelector(".card.listen"),
+    keyword: document.querySelector(".card")?.dataset?.id || null,
+    choices: [...document.querySelectorAll(".choice")].map((c) => c.dataset.action),
     counter: document.querySelector(".counter")?.textContent || null,
     stored: localStorage.getItem("spontalearn:progress"),
   }));

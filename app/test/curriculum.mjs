@@ -1,5 +1,7 @@
-// Beginner curriculum proof: 1000 seeded random learner histories with ZERO
-// violations of the step-by-step invariants (module-learning-flow.md).
+// Beginner curriculum proof: seeded random learner histories with ZERO
+// violations of the step-by-step invariants (module-learning-flow.md),
+// including the beginner ladder: the first card is a calibrated warm listening
+// card from "Birinçi qadam", and goal/when choices never break the lock rules.
 //
 //   node app/test/curriculum.mjs [runs=1000]
 // Histories drive the real WASM app through window.__sp_ccall with synthetic
@@ -14,6 +16,7 @@ const decks = JSON.parse(fs.readFileSync(path.join(ROOT, "dist/phrases.json"), "
 const deckById = Object.fromEntries(decks.map((d) => [d.id, d]));
 const byId = {};
 for (const d of decks) for (const p of d.phrases) byId[p.id] = { ...p, deck: d.id };
+const cal = JSON.parse(fs.readFileSync(path.join(ROOT, "content/calibration.json"), "utf8"));
 // deck -> uz -> phrase id, and en -> phrase id (for reading the rendered card)
 const uzToId = {};
 for (const d of decks) { uzToId[d.id] = {}; for (const p of d.phrases) uzToId[d.id][p.uz] = p.id; }
@@ -61,6 +64,10 @@ await t.page.evaluate(() => {
         : document.querySelector(".card") ? "card" : "loading";
       return {
         ls, screen,
+        id: document.querySelector(".card")?.dataset?.id || null,
+        listen: !!document.querySelector(".card.listen"),
+        choices: [...document.querySelectorAll(".choice")].map((c) => c.dataset.action),
+        nextBtn: !!document.querySelector('[data-action="next"]:not([disabled])'),
         en: document.querySelector(".card .en")?.textContent || null,
         uz: document.querySelector(".card .uz")?.textContent || null,
         cue: document.querySelector(".card .cue")?.textContent || null,
@@ -80,8 +87,9 @@ function unlockedDecks(ls) {
   const masteredIn = (id) => deckById[id].phrases.filter((p) => ls.phrases[p.id] && ls.phrases[p.id].stage >= 2).length;
   const out = [list[0]];
   for (let i = 1; i < list.length; i++) {
-    if (masteredIn(list[i - 1]) >= 3) out.push(list[i]); else break;
+    if (masteredIn(list[i - 1]) >= 3) out.push(list[i]);
   }
+  for (const g of (ls && ls.goals) || []) if (list.includes(g) && !out.includes(g)) out.push(g);
   return out;
 }
 function masteredCount(ls, deckId) {
@@ -109,28 +117,48 @@ for (let run = 0; run < RUNS; run++) {
   // Fresh learner: clear storage and re-load the deck through the real entry point.
   await t.page.evaluate(async () => { await window.__cur.loadTsvs(); window.__setDayOffset(0); window.__cur.reset(); });
   await t.page.evaluate(() => window.__cur.action("welcome_done"));
-  // Invariant 5: the first session is all level-1 learn cards, first card <=3 words.
+  // Invariant 5: the first card is a calibrated warm listening card from the
+  // beginner deck (level 1, no scorer needed for the first win).
   let st = await t.page.evaluate(() => window.__cur.state());
   if (st.screen !== "card") { fail(run, "welcome_done did not open card 1", st.screen); continue; }
-  const firstCard = Object.values(byId).find((p) => p.en === st.en);
-  if (!firstCard || firstCard.level !== 1 || firstCard.deck !== "clinic") fail(run, "first card not a clinic level-1 phrase", st.en);
-  if (st.cue) fail(run, "first card should be a learn card, not recall");
-  if ((st.en || "").trim().split(/\s+/).length > 3) fail(run, "first card longer than 3 words", st.en);
+  const firstCard = byId[st.id];
+  if (!firstCard || firstCard.deck !== "start") fail(run, "first card not from the beginner deck", st.id);
+  else {
+    if (firstCard.level !== 1) fail(run, "first card above level 1", firstCard.id);
+    if (!firstCard.warm || !cal.phrases[firstCard.id]?.warm) fail(run, "first card not in the calibrated warm set", firstCard.id);
+    if (firstCard.kind !== "listen" || !st.listen) fail(run, "first card should be a listening card", firstCard.id);
+  }
+  if (st.ls.levels.start !== 1) fail(run, "fresh learner level isn't 1", st.ls.levels.start);
   checks++;
-
-  const firstDeckLevel = st.ls.levels.clinic;
-  if (firstDeckLevel !== 1) fail(run, "fresh learner level isn't 1", firstDeckLevel);
 
   // Random history of ~30 actions.
   const STEPS = 30;
   for (let step = 0; step < STEPS; step++) {
     const prev = await t.page.evaluate(() => window.__cur.state());
     const prevLs = prev.ls;
-    const act = pick(["good", "good", "good", "close", "notheard", "next", "next", "start", "practice", "home", "day", "day", "deck", "reload-ish"]);
+    const act = pick(["good", "good", "good", "close", "notheard", "next", "next", "start", "practice", "home", "day", "day", "deck", "reload-ish", "choose", "when", "goal"]);
     let did = act;
     if (act === "good" || act === "close" || act === "notheard") {
       if (prev.screen !== "card") { await t.page.evaluate(() => window.__cur.action("start")); }
-      await t.page.evaluate((k) => window.__cur.verdict(k), act);
+      const now = await t.page.evaluate(() => window.__cur.state());
+      if (now.listen) {
+        // a listening card answers with a choice tap, not with a mic verdict
+        const choices = now.choices.length ? now.choices : ["choose:" + "ship"];
+        await t.page.evaluate((a) => window.__cur.action(a), pick(choices));
+      } else {
+        await t.page.evaluate((k) => window.__cur.verdict(k), act);
+      }
+    } else if (act === "choose") {
+      const now = await t.page.evaluate(() => window.__cur.state());
+      if (now.screen === "card" && now.listen && now.choices.length) {
+        await t.page.evaluate((a) => window.__cur.action(a), pick(now.choices));
+      } else {
+        did = "choose-skip";
+      }
+    } else if (act === "when") {
+      await t.page.evaluate((a) => window.__cur.action(a), pick(["when:baby", "when:morning", "when:evening"]));
+    } else if (act === "goal") {
+      await t.page.evaluate((a) => window.__cur.action(a), pick(["goal:clinic", "goal:shop", "goal:neighbours"]));
     } else if (act === "next") {
       await t.page.evaluate(() => window.__cur.action("next"));
     } else if (act === "start") {
@@ -154,7 +182,7 @@ for (let run = 0; run < RUNS; run++) {
     checks++;
 
     // Invariant 2/3: level and mastered monotonic, +1 max when rising.
-    const deckId = prevLs ? prevLs.deck : "clinic";
+    const deckId = prevLs ? prevLs.deck : "start";
     const prevLvl = prevLs ? prevLs.levels[deckId] || 1 : 1;
     const curLvl = ls.levels[deckId] || 1;
     if (curLvl < prevLvl) fail(run, "level decreased", { deckId, prevLvl, curLvl });
@@ -175,19 +203,22 @@ for (let run = 0; run < RUNS; run++) {
     // Invariant 1/4/5: what card is shown.
     if (cur.screen === "card") {
       const deck = ls.deck;
-      const id = cur.en ? (Object.values(byId).find((p) => p.en === cur.en && p.deck === deck) || {}).id : uzToId[deck][cur.uz];
+      const id = cur.id || (cur.en ? (Object.values(byId).find((p) => p.en === cur.en && p.deck === deck) || {}).id : uzToId[deck] && uzToId[deck][cur.uz]);
       const phrase = id && byId[id];
-      if (!phrase) { fail(run, "card phrase not found", { deck, en: cur.en, uz: cur.uz }); continue; }
+      if (!phrase) { fail(run, "card phrase not found", { deck, id: cur.id, en: cur.en, uz: cur.uz }); continue; }
       const lvl = ls.levels[deck] || 1;
       if (phrase.level > lvl) fail(run, "card above current level", { act, phrase: phrase.id, level: phrase.level, lvl });
       if (cur.cue) {  // recall card
         const p = ls.phrases[id] || {};
         if ((p.stage || 0) < 1) fail(run, "recall shown for a phrase that never passed", { id, p, act });
       }
-      // no dead end: record enabled, or stop shown, or progress shown
-      if (!cur.stopShown && cur.recordDisabled === true && !cur.status.includes("Tekshiruv")) {
+      if (phrase.kind === "listen") {
+        if (cur.choices.length !== 2) fail(run, "listening card without 2 choices", { id, choices: cur.choices });
+      } else if (!cur.stopShown && cur.recordDisabled === true && !cur.status.includes("Tekshiruv")) {
+        // no dead end: record enabled, or stop shown, or progress shown
         fail(run, "card dead-ends on a disabled Gapiring", { act, status: cur.status });
       }
+      if (cur.listen && phrase.kind !== "listen") fail(run, "listen UI for a spoken phrase", id);
     }
     if (cur.screen === "home") {
       // No dead end: start or practice button is enabled.

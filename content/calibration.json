@@ -1,0 +1,1334 @@
+{
+ "tool": "tools/calibrate.mjs",
+ "strictness": 0.5,
+ "rule": "spoken phrase warm iff its TTS audio scores Good in Pronunciada (no omitted word, every word prob >= 0.5, completeness >= 0.15), a slow clip exists, and it has at most 3 words; listening pairs are always warm",
+ "phrases": {
+  "lp-ship-sheep": {
+   "kind": "listen",
+   "warm": true,
+   "min": 0.5
+  },
+  "hi": {
+   "min": 0.995,
+   "mean": 0.995,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 1,
+   "kind": "say",
+   "deck": "start",
+   "warm": true
+  },
+  "lp-bad-bed": {
+   "kind": "listen",
+   "warm": true,
+   "min": 0.981
+  },
+  "please": {
+   "min": 0.996,
+   "mean": 0.996,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 1,
+   "kind": "say",
+   "deck": "start",
+   "warm": true
+  },
+  "lp-west-vest": {
+   "kind": "listen",
+   "warm": true,
+   "min": 0.996
+  },
+  "sorry": {
+   "min": 0.997,
+   "mean": 0.997,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 1,
+   "kind": "say",
+   "deck": "start",
+   "warm": true
+  },
+  "lp-three-tree": {
+   "kind": "listen",
+   "warm": true,
+   "min": 0.989
+  },
+  "yes": {
+   "min": 0.994,
+   "mean": 0.994,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 1,
+   "kind": "say",
+   "deck": "start",
+   "warm": true
+  },
+  "lp-fan-van": {
+   "kind": "listen",
+   "warm": true,
+   "min": 0.996
+  },
+  "no": {
+   "min": 0.997,
+   "mean": 0.997,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 1,
+   "kind": "say",
+   "deck": "start",
+   "warm": true
+  },
+  "lp-pin-bin": {
+   "kind": "listen",
+   "warm": true,
+   "min": 0.963
+  },
+  "water-please": {
+   "min": 0.975,
+   "mean": 0.982,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 2,
+   "kind": "say",
+   "deck": "start",
+   "warm": true
+  },
+  "good-night": {
+   "min": 0.956,
+   "mean": 0.958,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 2,
+   "kind": "say",
+   "deck": "start",
+   "warm": true
+  },
+  "good-morning": {
+   "min": 0.988,
+   "mean": 0.99,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 2,
+   "kind": "say",
+   "deck": "clinic",
+   "warm": true
+  },
+  "baby-fever": {
+   "min": 0.989,
+   "mean": 0.993,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "clinic",
+   "warm": false
+  },
+  "he-is-coughing": {
+   "min": 0.988,
+   "mean": 0.994,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 3,
+   "kind": "say",
+   "deck": "clinic",
+   "warm": true
+  },
+  "need-doctor": {
+   "min": 0.985,
+   "mean": 0.991,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "clinic",
+   "warm": false
+  },
+  "where-pharmacy": {
+   "min": 0.992,
+   "mean": 0.995,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "clinic",
+   "warm": false
+  },
+  "how-much": {
+   "min": 0.981,
+   "mean": 0.993,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "clinic",
+   "warm": false
+  },
+  "have-appointment": {
+   "min": 0.975,
+   "mean": 0.992,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "clinic",
+   "warm": false
+  },
+  "please-help": {
+   "min": 0.976,
+   "mean": 0.987,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 3,
+   "kind": "say",
+   "deck": "clinic",
+   "warm": true
+  },
+  "baby-in-pain": {
+   "min": 0.996,
+   "mean": 0.998,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "clinic",
+   "warm": false
+  },
+  "thank-you": {
+   "min": 0.978,
+   "mean": 0.982,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 2,
+   "kind": "say",
+   "deck": "clinic",
+   "warm": true
+  },
+  "ph-hello": {
+   "min": 0.912,
+   "mean": 0.912,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 1,
+   "kind": "say",
+   "deck": "pharmacy",
+   "warm": true
+  },
+  "ph-thank-you": {
+   "min": 0.993,
+   "mean": 0.995,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "pharmacy",
+   "warm": false
+  },
+  "ph-painkiller": {
+   "min": 0.94,
+   "mean": 0.977,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 3,
+   "kind": "say",
+   "deck": "pharmacy",
+   "warm": true
+  },
+  "ph-cough-medicine": {
+   "min": 0.987,
+   "mean": 0.994,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "pharmacy",
+   "warm": false
+  },
+  "ph-how-many-times": {
+   "min": 0.993,
+   "mean": 0.996,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "pharmacy",
+   "warm": false
+  },
+  "ph-for-my-baby": {
+   "min": 0.988,
+   "mean": 0.996,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "pharmacy",
+   "warm": false
+  },
+  "ph-prescription": {
+   "min": 0.986,
+   "mean": 0.992,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "pharmacy",
+   "warm": false
+  },
+  "ph-three-days": {
+   "min": 0.993,
+   "mean": 0.995,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 8,
+   "kind": "say",
+   "deck": "pharmacy",
+   "warm": false
+  },
+  "ph-doctor-said": {
+   "min": 0.991,
+   "mean": 0.996,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 6,
+   "kind": "say",
+   "deck": "pharmacy",
+   "warm": false
+  },
+  "ph-after-food": {
+   "min": 0.993,
+   "mean": 0.997,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 6,
+   "kind": "say",
+   "deck": "pharmacy",
+   "warm": false
+  },
+  "ph-allergic": {
+   "min": 0.933,
+   "mean": 0.972,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "pharmacy",
+   "warm": false
+  },
+  "ph-side-effects": {
+   "min": 0.99,
+   "mean": 0.994,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 6,
+   "kind": "say",
+   "deck": "pharmacy",
+   "warm": false
+  },
+  "ph-breastfeeding": {
+   "min": 0.721,
+   "mean": 0.892,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 3,
+   "kind": "say",
+   "deck": "pharmacy",
+   "warm": true
+  },
+  "ph-another-pharmacy": {
+   "min": 0.909,
+   "mean": 0.973,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "pharmacy",
+   "warm": false
+  },
+  "ph-keep-cold": {
+   "min": 0.98,
+   "mean": 0.993,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 9,
+   "kind": "say",
+   "deck": "pharmacy",
+   "warm": false
+  },
+  "shop-how-much": {
+   "min": 0.981,
+   "mean": 0.993,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "shop",
+   "warm": false
+  },
+  "shop-card": {
+   "min": 0.856,
+   "mean": 0.966,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "shop",
+   "warm": false
+  },
+  "shop-bag": {
+   "min": 0.994,
+   "mean": 0.996,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "shop",
+   "warm": false
+  },
+  "shop-looking": {
+   "min": 0.951,
+   "mean": 0.98,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 6,
+   "kind": "say",
+   "deck": "shop",
+   "warm": false
+  },
+  "shop-where-milk": {
+   "min": 0.775,
+   "mean": 0.932,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "shop",
+   "warm": false
+  },
+  "shop-fresh": {
+   "min": 0.992,
+   "mean": 0.996,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 3,
+   "kind": "say",
+   "deck": "shop",
+   "warm": true
+  },
+  "shop-kilo": {
+   "min": 0.976,
+   "mean": 0.983,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 3,
+   "kind": "say",
+   "deck": "shop",
+   "warm": true
+  },
+  "shop-cheaper": {
+   "min": 0.985,
+   "mean": 0.992,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "shop",
+   "warm": false
+  },
+  "shop-receipt": {
+   "min": 0.981,
+   "mean": 0.992,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "shop",
+   "warm": false
+  },
+  "shop-closed": {
+   "min": 0.98,
+   "mean": 0.991,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "shop",
+   "warm": false
+  },
+  "shop-discount": {
+   "min": 0.988,
+   "mean": 0.994,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 6,
+   "kind": "say",
+   "deck": "shop",
+   "warm": false
+  },
+  "shop-size": {
+   "min": 0.992,
+   "mean": 0.996,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 8,
+   "kind": "say",
+   "deck": "shop",
+   "warm": false
+  },
+  "shop-return": {
+   "min": 0.989,
+   "mean": 0.995,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 9,
+   "kind": "say",
+   "deck": "shop",
+   "warm": false
+  },
+  "shop-try": {
+   "min": 0.976,
+   "mean": 0.988,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "shop",
+   "warm": false
+  },
+  "shop-colour": {
+   "min": 0.972,
+   "mean": 0.991,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 7,
+   "kind": "say",
+   "deck": "shop",
+   "warm": false
+  },
+  "sch-first-day": {
+   "min": 0.992,
+   "mean": 0.996,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 7,
+   "kind": "say",
+   "deck": "school",
+   "warm": false
+  },
+  "sch-teacher": {
+   "min": 0.987,
+   "mean": 0.992,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "school",
+   "warm": false
+  },
+  "sch-name": {
+   "min": 0.823,
+   "mean": 0.952,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "school",
+   "warm": false
+  },
+  "sch-lunch": {
+   "min": 0.98,
+   "mean": 0.988,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "school",
+   "warm": false
+  },
+  "sch-pickup": {
+   "min": 0.976,
+   "mean": 0.992,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 8,
+   "kind": "say",
+   "deck": "school",
+   "warm": false
+  },
+  "sch-absent": {
+   "min": 0.985,
+   "mean": 0.993,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "school",
+   "warm": false
+  },
+  "sch-homework": {
+   "min": 0.967,
+   "mean": 0.989,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "school",
+   "warm": false
+  },
+  "sch-early": {
+   "min": 0.99,
+   "mean": 0.995,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 6,
+   "kind": "say",
+   "deck": "school",
+   "warm": false
+  },
+  "sch-late": {
+   "min": 0.988,
+   "mean": 0.993,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "school",
+   "warm": false
+  },
+  "sch-allergy": {
+   "min": 0.969,
+   "mean": 0.99,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "school",
+   "warm": false
+  },
+  "sch-bully": {
+   "min": 0.976,
+   "mean": 0.99,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "school",
+   "warm": false
+  },
+  "sch-progress": {
+   "min": 0.988,
+   "mean": 0.996,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 6,
+   "kind": "say",
+   "deck": "school",
+   "warm": false
+  },
+  "sch-meeting": {
+   "min": 0.989,
+   "mean": 0.993,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "school",
+   "warm": false
+  },
+  "sch-lunchbox": {
+   "min": 0.975,
+   "mean": 0.989,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "school",
+   "warm": false
+  },
+  "sch-contact": {
+   "min": 0.992,
+   "mean": 0.995,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 6,
+   "kind": "say",
+   "deck": "school",
+   "warm": false
+  },
+  "play-here": {
+   "min": 0.99,
+   "mean": 0.994,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "playground",
+   "warm": false
+  },
+  "play-turn": {
+   "min": 0.984,
+   "mean": 0.991,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "playground",
+   "warm": false
+  },
+  "play-careful": {
+   "min": 0.984,
+   "mean": 0.992,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 2,
+   "kind": "say",
+   "deck": "playground",
+   "warm": true
+  },
+  "play-nice-meet": {
+   "min": 0.994,
+   "mean": 0.996,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "playground",
+   "warm": false
+  },
+  "play-age": {
+   "min": 0.985,
+   "mean": 0.991,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "playground",
+   "warm": false
+  },
+  "play-name": {
+   "min": 0.993,
+   "mean": 0.995,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "playground",
+   "warm": false
+  },
+  "play-together": {
+   "min": 0.984,
+   "mean": 0.989,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 3,
+   "kind": "say",
+   "deck": "playground",
+   "warm": true
+  },
+  "play-shy": {
+   "min": 0.983,
+   "mean": 0.994,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "playground",
+   "warm": false
+  },
+  "play-push": {
+   "min": 0.992,
+   "mean": 0.995,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "playground",
+   "warm": false
+  },
+  "play-which": {
+   "min": 0.955,
+   "mean": 0.986,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "playground",
+   "warm": false
+  },
+  "play-tired": {
+   "min": 0.99,
+   "mean": 0.997,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 7,
+   "kind": "say",
+   "deck": "playground",
+   "warm": false
+  },
+  "play-water": {
+   "min": 0.987,
+   "mean": 0.993,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "playground",
+   "warm": false
+  },
+  "play-fell": {
+   "min": 0.975,
+   "mean": 0.992,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 6,
+   "kind": "say",
+   "deck": "playground",
+   "warm": false
+  },
+  "play-toys": {
+   "min": 0.979,
+   "mean": 0.992,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "playground",
+   "warm": false
+  },
+  "play-tomorrow": {
+   "min": 0.983,
+   "mean": 0.993,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 3,
+   "kind": "say",
+   "deck": "playground",
+   "warm": true
+  },
+  "bus-city": {
+   "min": 0.967,
+   "mean": 0.99,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 8,
+   "kind": "say",
+   "deck": "transport",
+   "warm": false
+  },
+  "bus-stop": {
+   "min": 0.975,
+   "mean": 0.99,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "transport",
+   "warm": false
+  },
+  "bus-ticket": {
+   "min": 0.972,
+   "mean": 0.982,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 3,
+   "kind": "say",
+   "deck": "transport",
+   "warm": true
+  },
+  "bus-airport": {
+   "min": 0.987,
+   "mean": 0.994,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "transport",
+   "warm": false
+  },
+  "bus-stop-here": {
+   "min": 0.989,
+   "mean": 0.991,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 3,
+   "kind": "say",
+   "deck": "transport",
+   "warm": true
+  },
+  "bus-card": {
+   "min": 0.992,
+   "mean": 0.997,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "transport",
+   "warm": false
+  },
+  "bus-how-long": {
+   "min": 0.988,
+   "mean": 0.995,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "transport",
+   "warm": false
+  },
+  "bus-transfer": {
+   "min": 0.965,
+   "mean": 0.99,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 6,
+   "kind": "say",
+   "deck": "transport",
+   "warm": false
+  },
+  "bus-late": {
+   "min": 0.972,
+   "mean": 0.991,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "transport",
+   "warm": false
+  },
+  "bus-walk": {
+   "min": 0.99,
+   "mean": 0.995,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "transport",
+   "warm": false
+  },
+  "bus-turn": {
+   "min": 0.988,
+   "mean": 0.994,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 6,
+   "kind": "say",
+   "deck": "transport",
+   "warm": false
+  },
+  "bus-route": {
+   "min": 0.988,
+   "mean": 0.995,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 6,
+   "kind": "say",
+   "deck": "transport",
+   "warm": false
+  },
+  "bus-stroller": {
+   "min": 0.982,
+   "mean": 0.992,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 7,
+   "kind": "say",
+   "deck": "transport",
+   "warm": false
+  },
+  "bus-missed": {
+   "min": 0.992,
+   "mean": 0.995,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 6,
+   "kind": "say",
+   "deck": "transport",
+   "warm": false
+  },
+  "bus-last": {
+   "min": 0.993,
+   "mean": 0.996,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 6,
+   "kind": "say",
+   "deck": "transport",
+   "warm": false
+  },
+  "nb-hi": {
+   "min": 0.961,
+   "mean": 0.985,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 6,
+   "kind": "say",
+   "deck": "neighbours",
+   "warm": false
+  },
+  "nb-moved": {
+   "min": 0.995,
+   "mean": 0.997,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "neighbours",
+   "warm": false
+  },
+  "nb-help": {
+   "min": 0.991,
+   "mean": 0.995,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "neighbours",
+   "warm": false
+  },
+  "nb-package": {
+   "min": 0.992,
+   "mean": 0.994,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "neighbours",
+   "warm": false
+  },
+  "nb-welcome": {
+   "min": 0.993,
+   "mean": 0.996,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "neighbours",
+   "warm": false
+  },
+  "nb-wifi": {
+   "min": 0.979,
+   "mean": 0.993,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 7,
+   "kind": "say",
+   "deck": "neighbours",
+   "warm": false
+  },
+  "nb-noise": {
+   "min": 0.992,
+   "mean": 0.994,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "neighbours",
+   "warm": false
+  },
+  "nb-sugar": {
+   "min": 0.974,
+   "mean": 0.99,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 6,
+   "kind": "say",
+   "deck": "neighbours",
+   "warm": false
+  },
+  "nb-trash": {
+   "min": 0.991,
+   "mean": 0.996,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "neighbours",
+   "warm": false
+  },
+  "nb-tea": {
+   "min": 0.981,
+   "mean": 0.993,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 8,
+   "kind": "say",
+   "deck": "neighbours",
+   "warm": false
+  },
+  "nb-heater": {
+   "min": 0.991,
+   "mean": 0.994,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 5,
+   "kind": "say",
+   "deck": "neighbours",
+   "warm": false
+  },
+  "nb-car": {
+   "min": 0.989,
+   "mean": 0.993,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "neighbours",
+   "warm": false
+  },
+  "nb-door": {
+   "min": 0.987,
+   "mean": 0.995,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 7,
+   "kind": "say",
+   "deck": "neighbours",
+   "warm": false
+  },
+  "nb-locked": {
+   "min": 0.962,
+   "mean": 0.979,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "neighbours",
+   "warm": false
+  },
+  "nb-numbers": {
+   "min": 0.978,
+   "mean": 0.987,
+   "passFrac": 1,
+   "completeness": 1,
+   "good": true,
+   "words": 4,
+   "kind": "say",
+   "deck": "neighbours",
+   "warm": false
+  }
+ },
+ "pairs": {
+  "lp-ship-sheep": {
+   "words": {
+    "ship": {
+     "min": 0.911,
+     "mean": 0.911,
+     "passFrac": 1,
+     "completeness": 1,
+     "good": true
+    },
+    "sheep": {
+     "min": 0.5,
+     "mean": 0.5,
+     "passFrac": 1,
+     "completeness": 1,
+     "good": true
+    }
+   },
+   "warm": true
+  },
+  "lp-bad-bed": {
+   "words": {
+    "bad": {
+     "min": 0.985,
+     "mean": 0.985,
+     "passFrac": 1,
+     "completeness": 1,
+     "good": true
+    },
+    "bed": {
+     "min": 0.981,
+     "mean": 0.981,
+     "passFrac": 1,
+     "completeness": 1,
+     "good": true
+    }
+   },
+   "warm": true
+  },
+  "lp-west-vest": {
+   "words": {
+    "west": {
+     "min": 0.996,
+     "mean": 0.996,
+     "passFrac": 1,
+     "completeness": 1,
+     "good": true
+    },
+    "vest": {
+     "min": 0.997,
+     "mean": 0.997,
+     "passFrac": 1,
+     "completeness": 1,
+     "good": true
+    }
+   },
+   "warm": true
+  },
+  "lp-three-tree": {
+   "words": {
+    "three": {
+     "min": 0.989,
+     "mean": 0.989,
+     "passFrac": 1,
+     "completeness": 1,
+     "good": true
+    },
+    "tree": {
+     "min": 0.995,
+     "mean": 0.995,
+     "passFrac": 1,
+     "completeness": 1,
+     "good": true
+    }
+   },
+   "warm": true
+  },
+  "lp-fan-van": {
+   "words": {
+    "fan": {
+     "min": 0.996,
+     "mean": 0.996,
+     "passFrac": 1,
+     "completeness": 1,
+     "good": true
+    },
+    "van": {
+     "min": 0.996,
+     "mean": 0.996,
+     "passFrac": 1,
+     "completeness": 1,
+     "good": true
+    }
+   },
+   "warm": true
+  },
+  "lp-pin-bin": {
+   "words": {
+    "pin": {
+     "min": 0.971,
+     "mean": 0.971,
+     "passFrac": 1,
+     "completeness": 1,
+     "good": true
+    },
+    "bin": {
+     "min": 0.963,
+     "mean": 0.963,
+     "passFrac": 1,
+     "completeness": 1,
+     "good": true
+    }
+   },
+   "warm": true
+  }
+ },
+ "totals": {
+  "phrases": 113,
+  "warm": 27
+ }
+}

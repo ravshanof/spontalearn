@@ -5,7 +5,7 @@ import path from "node:path";
 import { setup, DIST, wavBase64, waitAllCached } from "./harness.mjs";
 
 const URL_ = process.argv[2] || "https://ndar.tail2c793.ts.net:8461/";
-const t = await setup({ url: URL_ });
+const t = await setup({ url: URL_, startDeck: "clinic" });
 try {
   const manifestCount = JSON.parse(fs.readFileSync(path.join(DIST, "cache-manifest.json"), "utf8")).length;
   await t.goto(URL_);

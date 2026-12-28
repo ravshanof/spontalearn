@@ -6,7 +6,7 @@ const IDS = { "Good morning.": "good-morning", "I need a doctor.": "need-doctor"
 const B64 = Object.fromEntries(Object.values(IDS).map((id) => [id, wavBase64(id)]));
 const state = (t) => t.page.evaluate(() => JSON.parse(localStorage.getItem("spontalearn:progress") || "{}"));
 
-const t = await setup();
+const t = await setup({ startDeck: "clinic" });
 try {
   await t.goto();
   const baseDay = await t.page.evaluate(() => spontalearn.today());

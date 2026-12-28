@@ -9,7 +9,7 @@ silence.write("fmt ", 12); silence.writeUInt32LE(16, 16); silence.writeUInt16LE(
 silence.writeUInt32LE(16000, 24); silence.writeUInt32LE(32000, 28); silence.writeUInt16LE(2, 32); silence.writeUInt16LE(16, 34);
 silence.write("data", 36); silence.writeUInt32LE(32000, 40);
 
-const t = await setup();
+const t = await setup({ startDeck: "clinic" });
 try {
   await t.goto();
   await t.waitScorer();

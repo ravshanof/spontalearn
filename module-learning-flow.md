@@ -15,23 +15,28 @@ phrases from memory, spaces reviews over days, and steps difficulty up.
 
 ## Screens
 
-- **Welcome (first run).** One screen explaining the daily minute, the
-  microphone permission and an optional name; "Boshlaymiz" saves the name and
-  opens card 1 of the first session directly (no Home stop) with its audio
-  playing: fresh install → first recording is 2 taps (Boshlaymiz, Gapiring).
+- **Welcome (first run).** One screen in Bulbul's voice explaining the daily
+  minute, the microphone permission and an optional name; "Boshlaymiz" saves
+  the name and opens card 1 of the first session directly (no Home stop) with
+  its audio playing: fresh install → first "Yaxshi!" is 2 taps and zero typing
+  (Boshlaymiz, then the listening card's choice), first recording is 3 taps.
   Not shown again once progress or welcome is saved.
-- **First-time hint.** Until the first Good verdict a card shows "Tinglang,
-  keyin takrorlang"; the first Good clears it for good.
-- **Home.** Deck name and the situation path (7 deck chips with mastered
-  counts; a deck unlocks when the previous one has 3 phrases mastered; tapping
-  an unlocked chip switches the deck and saves it), greeting by name, current
-  level (1–3) for the selected deck, mastered count for it plus the library
-  total, streak, today's line ("Bugun: N ta ibora · ~1 daqiqa" or "Bugun bajarildi ✅
-  — ertaga davom etamiz"), the "Bugungi mashq" button, scorer loading progress
-  while it downloads ("faqat bir marta yuklanadi"), and Profile. When nothing
-  is due and nothing new is unlocked, "Yana mashq qilish" offers a free-practice
-  session of up to five unlocked phrases that changes no scheduling state and
-  does not touch the streak.
+- **First-time hint.** Until the first spoken Good verdict a spoken card shows
+  "Tinglang, keyin takrorlang"; the first spoken Good clears it for good
+  (a listening-card tap does not clear it).
+- **Home.** Deck name and the path (8 deck chips with mastered counts — the
+  beginner deck `Birinçi qadam` first and always open; another deck unlocks when
+  the previous one has 3 phrases mastered or when she chose it as her goal;
+  tapping an unlocked chip switches the deck and saves it), greeting by name,
+  current level (1–3) for the selected deck, mastered count for it plus the
+  library total, streak, today's line ("Bugun: N ta ibora · ~1 daqiqa" or "Bugun bajarildi ✅
+  — ertaga davom etamiz"), the "Bugungi mashq" button, the daily floor line
+  ("Kamida bitta karta — boʼldi…"), the saved intention (`Reja: <when> — bitta
+  karta`) and, once spoken phrases are mastered in her deck, the "Bugun siz ayta
+  olasiz" list; scorer loading progress while it downloads ("faqat bir marta
+  yuklanadi"), and Profile. When nothing is due and nothing new is unlocked,
+  "Yana mashq qilish" offers a free-practice session of up to five unlocked
+  phrases that changes no scheduling state and does not touch the streak.
 - **Card.** One phrase per screen (see Card modes): a small back arrow in the
   header, session progress dots, phrase, stars, verdict, Tinglang/Gapiring and
   one Keyingi/Tugatish button. A learn card autoplays its audio when shown.
@@ -40,15 +45,23 @@ phrases from memory, spaces reviews over days, and steps difficulty up.
   show it is listening. A Good verdict auto-advances after ~1 s; any manual
   action disarms that timer.
 - **Summary.** After the last card of a session: gentle celebration, cards
-  passed, streak, and a button back home.
+  passed, streak, the "Endi siz ayta olasiz" list of spoken phrases passed in
+  this session, two one-tap optional prompts ("Qachon mashq qilamiz?" →
+  `when`; "Keyingi safar nima haqida gaplashamiz?" → `goal`, which unlocks and
+  switches to that deck), and a button back home.
 - **Profile.** Reached from home: editable name (saved on device), streak and
   best streak, mastered count, level, stars, sessions completed, good verdicts
   and retries. It shows learning progress, never a pronunciation percentage.
 
 ## Card modes
 
+- **Listening card** (beginner deck `kind: listen`, see `module-beginner-ladder`):
+  hears one word of a minimal pair and taps the word she heard. No microphone,
+  no scorer; right choice is a normal Good pass, wrong choice is a gentle retry
+  with no schedule change.
 - **Learn card** (phrase never passed): English and Uzbek visible. She hears
-  the phrase, repeats it, and is checked as today.
+  the phrase (or its slow clip with **Sekin**), repeats it, and is checked as
+  today.
 - **Recall card** (phrase passed at least once and due): only the Uzbek is
   visible; English is hidden behind "Inglizcha ayting". She says it from
   memory and is checked. After the verdict the English is revealed and can be
@@ -77,7 +90,9 @@ phrases from memory, spaces reviews over days, and steps difficulty up.
 ## Session
 
 - Up to five cards: due phrases first (earliest due first), then new phrases
-  at the current level or below until five.
+  at the current level or below until five. In the beginner deck new cards are
+  ordered warm-first from `content/calibration.json`, so a fresh learner's first
+  session is entirely warm and starts with the listening card.
 - One session is 60–90 seconds. Finishing the last card is what completes a
   session; leaving early does not count as a session.
 
@@ -115,13 +130,19 @@ through the real WASM state machine (0 violations):
 3. Mastered count never decreases (a Close never demotes a stage) and a deck
    never re-locks.
 4. Recall is never shown for a phrase that never passed.
-5. A fresh learner's first session is all level-1 learn cards and the first
-   card is ≤3 words.
+5. A fresh learner's first card is a calibrated warm listening card from the
+   beginner deck (`Birinçi qadam`), level 1; the first session is all warm.
 6. No reachable state dead-ends: on Home a primary button is enabled; on a
-   card either Gapiring is enabled or the scorer shows live progress.
+   spoken card either Gapiring is enabled or the scorer shows live progress; a
+   listening card always offers its two choices and Keyingi.
+7. A deck never re-locks: once unlocked by mastery or chosen as a goal it stays
+   unlocked even if the goal changes.
 
-`app/test/onboarding.mjs` counts the taps from fresh install to recording (2)
-and checks the hint appears on card 1 and is gone after the first Good.
+`app/test/onboarding.mjs` counts the taps from fresh install to the first
+"Yaxshi!" (2, no typing) and to the first recording (3), and checks the hint is
+on the first spoken chunk and gone after the first spoken Good.
+`app/test/beginner.mjs` proves the warm day-1 set, listening retry/pass, slow
+audio and the intention/goal prompts.
 
 ## Boundaries
 

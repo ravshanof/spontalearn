@@ -1,7 +1,7 @@
 // Shell + navigation smoke: home, start session, autoplay, card, dots, next.
 import { setup } from "./harness.mjs";
 
-const t = await setup();
+const t = await setup({ startDeck: "clinic" });
 try {
   await t.goto();
   const home = await t.pageState();

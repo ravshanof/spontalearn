@@ -6,7 +6,7 @@ import { setup, DIST } from "./harness.mjs";
 const clinic = fs.readFileSync(path.join(DIST, "phrases.tsv"), "utf8").trim().split("\n")
   .map((l) => l.split("\t")).filter((c) => c[4] === "clinic").map((c) => c[0]);
 
-const t = await setup();
+const t = await setup({ startDeck: "clinic" });
 // Clicks go through the DOM directly: the C++ layer re-renders the screen as
 // the scorer loads, which can detach a handle between lookup and click.
 const click = (action) => t.page.evaluate((a) => {
@@ -19,7 +19,7 @@ try {
   const today = await t.page.evaluate(() => spontalearn.today());
 
   // 1. Fresh learner: three badges shown, none earned yet.
-  await t.page.evaluate(() => localStorage.setItem("spontalearn:progress", JSON.stringify({ v: 3, welcomed: true, name: "Oydin" })));
+  await t.page.evaluate(() => localStorage.setItem("spontalearn:progress", JSON.stringify({ v: 3, welcomed: true, name: "Oydin", deck: "start" })));
   await t.goto();
   await click("profile");
   await t.page.waitForSelector(".profile");
@@ -34,7 +34,7 @@ try {
   const phrases = {};
   for (const id of clinic) phrases[id] = { stage: 2, due: today + 3, closes: 0 };
   await t.page.evaluate((s) => localStorage.setItem("spontalearn:progress", JSON.stringify(s)),
-    { v: 3, welcomed: true, name: "Oydin", sessions: 1, best: 3, streak: 3, last_day: today, phrases });
+    { v: 3, welcomed: true, name: "Oydin", deck: "clinic", goal: "clinic", levels: { clinic: 1 }, sessions: 1, best: 3, streak: 3, last_day: today, phrases });
   await t.goto();
   await t.waitScorer();
   await click("profile");
@@ -63,7 +63,7 @@ try {
   await t.page.waitForSelector(".home");
   const home = await t.pageState();
   if (!home.text.includes("Salom, Oydin!")) throw new Error("reset must keep the name: " + home.text);
-  if (!home.text.includes("Oʼzlashtirildi: 0 / 10")) throw new Error("reset home should show 0 mastered: " + home.text);
+  if (!home.text.includes("Oʼzlashtirildi: 0 / 13")) throw new Error("reset home should show 0 mastered in the beginner deck: " + home.text);
   if (!home.text.includes("🔥 0 kun")) throw new Error("reset should clear streak: " + home.text);
   const st = await t.page.evaluate(() => JSON.parse(localStorage.getItem("spontalearn:progress")));
   if (st.sessions !== 0 || st.best !== 0 || st.streak !== 0 || st.good_total !== 0 || st.close_total !== 0)
@@ -72,7 +72,8 @@ try {
   if (st.muted !== true || st.name !== "Oydin") throw new Error("preferences lost: " + JSON.stringify(st));
   if (st.session) throw new Error("session not cleared on reset");
   const lockedChips = await t.page.$$eval(".chip.locked", (els) => els.length);
-  if (lockedChips !== 6) throw new Error("reset should re-lock later decks, locked = " + lockedChips);
+  if (lockedChips !== 7) throw new Error("reset should re-lock later decks, locked = " + lockedChips);
+  if (st.goal || st.when) throw new Error("reset should clear goal and when: " + JSON.stringify(st));
 
   // 6. Reload: reset persisted, badges back to none.
   await t.goto();

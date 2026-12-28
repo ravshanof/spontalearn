@@ -245,10 +245,15 @@
   }
 
   window.spontalearn = {
-    playAudio(id) {
-      new Audio("audio/" + encodeURIComponent(id) + ".mp3").play().catch(() => {
+    playAudio(id, slow) {
+      const dir = slow ? "audio/slow/" : "audio/";
+      new Audio(dir + encodeURIComponent(id) + ".mp3").play().catch(() => {
         if (mod) mod.ccall("sp_set_error", null, ["string"], ["Audio ochilmadi"]);
       });
+    },
+    // One word's own clip: listening-card choices and "Sekin"/replay.
+    playWord(slug) {
+      try { new Audio("audio/word/" + encodeURIComponent(slug) + ".mp3").play().catch(() => {}); } catch (e) {}
     },
     // Remediation after "Yana bir bor": the missed word's own clip, then the
     // whole phrase, so the learner hears the fix in context.

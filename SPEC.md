@@ -11,15 +11,20 @@ parent: spontalearn-goal
 ```
 projects/spontalearn/
 ├── goal.md                          intent and scope   [goal-and-requirements]
-├── content/                         decks.json (7 decks, 100 phrases),
-│                                    audio/<id>.mp3, audio/word/<slug>.mp3,
-│                                    audio/sfx/*.mp3 (4 cues, 24 KB)
-├── tools/                           make_targets.py, make_audio.py, serve.py, check
+├── content/                         decks.json (8 decks, 113 phrases; first deck
+│                                    "Birinçi qadam" = 6 listening minimal pairs +
+│                                    7 short chunks), audio/<id>.mp3, audio/slow/<id>.mp3,
+│                                    audio/word/<slug>.mp3, audio/sfx/*.mp3 (4 cues),
+│                                    calibration.json (warm set from the real scorer)
+├── tools/                           make_targets.py, make_audio.py, calibrate.mjs,
+│                                    find_pairs.py, make_sfx.py, serve.py, check
 ├── app/                             C++ source, web shell, tests, build.sh
 ├── docs/ops/tailnet.md              hosting runbook
 ├── SPEC.md                          this file          [architecture-design]
 ├── module-pronunciation-check.md    recording -> verdict   [module-design]
 ├── module-learning-flow.md          session, recall, SRS, levels [module-design]
+├── module-beginner-ladder.md        beginner deck, listening cards, slow audio,
+│                                    calibration, onboarding, habit design [module-design]
 ├── module-motivation.md             streak, stars, sfx, mascot, feedback [module-design]
 ├── task-pronunciation-research.md   model choice, settled          [task-spec, done]
 └── task-client-stack.md             first-slice stack proof        [task-spec, draft]
@@ -70,14 +75,20 @@ projects/spontalearn/
   text. No speech-to-text model is used: the phrase is known, so the
   pronunciation scorer compares the recording straight to the phrase's
   expected sounds.
-- **Phrase library: 7 decks, 100 phrases, levelled 1–3.** Decks are ordered as
-  a path; a deck unlocks when 3 phrases of the previous deck are mastered.
+- **Phrase library: 8 decks, 113 phrases.** A beginner deck `Birinçi qadam`
+  (level 1: 6 listening minimal pairs + 7 short chunks) opens the path, then
+  the 7 situation decks (100 phrases, levelled 1–3). A deck unlocks when 3
+  phrases of the previous deck are mastered or when she picked it as her goal.
   Difficulty level is per deck. Content is authored in `content/decks.json`
   (2026 Uzbek letters only, no sh/ch digraphs); `tools/make_targets.py` builds
-  targets + `dist/phrases.tsv`/`dist/decks.tsv`; `tools/make_audio.py` renders
-  phrase audio and a word clip for every content word with NeuTTS;
-  `sh tools/check-content.sh` proves 100% of the library (audio scores good in
-  the real WASM scorer, zero target warnings, Uzbek letters, word clips).
+  targets, warm flags and `dist/phrases.tsv`/`dist/decks.tsv`;
+  `tools/make_audio.py` renders phrase audio, slow (0.72×) copies, word clips
+  and listening-pair clips with NeuTTS; `tools/find_pairs.py` verifies the
+  minimal pairs against CMUdict; `tools/calibrate.mjs` scores every TTS clip
+  with the real Pronunciada scorer to mark the warm day-1 set;
+  `sh tools/check-content.sh` proves the library (audio scores good, zero
+  target warnings, Uzbek letters, word/slow clips). See `module-beginner-ladder`
+  for the listening cards, slow audio and onboarding.
 - **Remediation on "close".** The missed word is shown big (`.pointer`) and
   `playRemediation(wordSlug, id)` plays `audio/word/<slug>.mp3`, then the full
   phrase; the sound in question is still named under it.

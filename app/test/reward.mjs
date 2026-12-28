@@ -22,13 +22,14 @@ try {
   if (!welcome.mood.includes("mood-idle")) throw new Error("welcome mascot mood wrong: " + welcome.mood);
 
   await t.page.click('[data-action="welcome_done"]');
-  await t.page.waitForSelector(".card");
+  await t.page.waitForSelector(".card.listen");
   let mood = await t.page.$eval(".mascot", (el) => el.className);
   if (!mood.includes("mood-idle")) throw new Error("card mascot mood wrong: " + mood);
-  await t.waitScorer();
 
-  // Good #1: Yaxshi!, cheer mood, good sfx, Telegram haptic.
-  await t.sayB64(wavBase64("good-morning"), "Yaxshi!");
+  // Good #1 on the listening card (no mic, no scorer needed yet): Yaxshi!,
+  // cheer mood, good sfx, Telegram haptic, then auto-advance to the chunk.
+  await t.page.click('[data-action="choose:ship"]');
+  await t.page.waitForFunction(() => document.querySelector(".verdict")?.textContent.trim() === "Yaxshi!", { timeout: 5000 });
   let st = await t.page.evaluate(() => ({
     mood: document.querySelector(".mascot")?.className || "",
     sfx: window.__sfxCalls || [],
@@ -40,13 +41,16 @@ try {
   if (!st.tg.includes("notify:success")) throw new Error("telegram success haptic missing: " + JSON.stringify(st.tg));
   if (st.vib !== 0) throw new Error("navigator.vibrate used inside Telegram: " + st.vib);
 
-  // Good #2 on the next card: praise escalates to Zo'r!.
-  await t.page.waitForFunction(() => document.querySelector(".card .en")?.textContent === "I need a doctor.", { timeout: 6000 });
-  await t.sayB64(wavBase64("need-doctor"), "Zoʼr!");
-  await t.page.waitForFunction(() => document.querySelector(".card .en")?.textContent === "How much is this?", { timeout: 6000 });
+  // Good #2 on the first spoken chunk ("Hi!"): praise escalates to Zo'r!.
+  await t.page.waitForFunction(() => document.querySelector(".card .en")?.textContent === "Hi!", { timeout: 6000 });
+  await t.waitScorer();
+  await t.sayB64(wavBase64("hi"), "Zoʼr!");
+  await t.page.waitForSelector(".card.listen", { timeout: 6000 });
 
-  // Close: retry mood, close sfx, soft haptic.
-  await t.sayB64(wavBase64("baby-fever"), "Yana bir bor");
+  // Wrong choice on a listening card: retry mood, close sfx, soft haptic, then
+  // the right choice still passes on the same card.
+  await t.page.click('[data-action="choose:bed"]');
+  await t.page.waitForFunction(() => document.querySelector(".verdict")?.textContent.trim() === "Yana bir bor", { timeout: 5000 });
   st = await t.page.evaluate(() => ({
     mood: document.querySelector(".mascot")?.className || "",
     sfx: window.__sfxCalls || [],
@@ -55,6 +59,8 @@ try {
   if (!st.mood.includes("mood-retry")) throw new Error("no retry mood after close: " + st.mood);
   if (!st.sfx.includes("close")) throw new Error("close sfx not fired: " + JSON.stringify(st.sfx));
   if (!st.tg.includes("impact:soft")) throw new Error("telegram soft haptic missing: " + JSON.stringify(st.tg));
+  await t.page.click('[data-action="choose:bad"]');
+  await t.page.waitForFunction(() => document.querySelector(".verdict")?.textContent.trim() === "Yaxshi!", { timeout: 5000 });
 
   // Mute: sounds suppressed, visuals still fire; persisted across reload.
   await t.page.click('[data-action="home"]');
@@ -72,7 +78,7 @@ try {
   await t.page.evaluate(() => {
     const today = spontalearn.today();
     localStorage.setItem("spontalearn:progress", JSON.stringify({
-      v: 3, welcomed: true, hint_done: true, muted: true, deck: "clinic", level: 1, levels: { clinic: 1 }, streak: 0, best: 0, last_day: -1,
+      v: 3, welcomed: true, hint_done: true, muted: true, deck: "clinic", goal: "clinic", level: 1, levels: { clinic: 1 }, streak: 0, best: 0, last_day: -1,
       phrases: {
         "good-morning": { stage: 2, due: today + 5, closes: 0 },
         "need-doctor": { stage: 2, due: today + 5, closes: 0 },

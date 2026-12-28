@@ -2,7 +2,7 @@
 // ?debug=1 the word/sound probabilities and Copy JSON are shown.
 import { setup, wavBase64 } from "./harness.mjs";
 
-const t = await setup();
+const t = await setup({ startDeck: "clinic" });
 try {
   const b64 = wavBase64("good-morning");
   await t.goto();

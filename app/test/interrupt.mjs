@@ -62,9 +62,10 @@ function expectSame(a, b, what) {
 // ---------- Part 1: exhaustive walk ----------
 await t.page.goto(URL_, { waitUntil: "networkidle0" });
 await t.page.waitForSelector(".welcome");
-await action("welcome_done");
-await t.page.waitForSelector(".card");   // welcome now opens card 1 directly
-await action("home");
+// The phrase walk runs in the clinic deck (4 level-1 cards); the beginner
+// deck's listening cards are exercised by app/test/beginner.mjs.
+await t.page.evaluate(() => localStorage.setItem("spontalearn:progress", JSON.stringify({ v: 3, welcomed: true, deck: "clinic", goal: "clinic", level: 1, levels: { clinic: 1 } })));
+await reload();
 await t.page.waitForSelector(".home");
 await action("start");
 let n = (await snap()).dots;
@@ -111,7 +112,7 @@ if (after.now !== 1) throw new Error("next after resumed good went wrong: " + JS
 await action("home");
 
 // close: retry queued and pointer preserved across reload, closes not double-counted.
-await t.page.evaluate(() => localStorage.setItem("spontalearn:progress", JSON.stringify({ v: 3, welcomed: true, deck: "clinic", level: 1, levels: { clinic: 1 } })));
+await t.page.evaluate(() => localStorage.setItem("spontalearn:progress", JSON.stringify({ v: 3, welcomed: true, deck: "clinic", goal: "clinic", level: 1, levels: { clinic: 1 } })));
 await reload();
 await action("start"); await t.page.waitForSelector(".card");
 const base = await snap();

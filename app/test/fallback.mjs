@@ -2,7 +2,7 @@
 // main thread instead: the app must still become ready and score a recording.
 import { setup, wavBase64 } from "./harness.mjs";
 
-const t = await setup();
+const t = await setup({ startDeck: "clinic" });
 try {
   await t.page.evaluateOnNewDocument(() => {
     window.Worker = class { constructor() { throw new Error("workers unavailable"); } };

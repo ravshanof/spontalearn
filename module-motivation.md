@@ -40,6 +40,17 @@ without scores, guilt or a server.
   `Yaxshi!` → `Zoʼr!` (2+) → `Ajoyib!` (4+); a Close or not-heard resets the
   combo. No random reward is ever given for a wrong answer.
 
+## Welcome and habit design
+
+- Welcome is in Bulbul's voice and sets expectations for the first minute.
+- After a session the summary collects a one-tap implementation intention
+  (`when`: Bolam uxlaganda / Ertalab / Kechqurun) and an optional goal deck
+  (`goal`), which also unlocks that deck.
+- Home shows the plan ("Reja: <when> — bitta karta") and a no-pressure floor:
+  "Kamida bitta karta — boʼldi. Oʼzingizni majburlashingiz shart emas."
+- Autonomy and competence framing: "Bugun siz ayta olasiz" on Home and "Endi
+  siz ayta olasiz" on Summary show real phrases she can say, never percentages.
+
 ## Badges
 
 - Three badges on Profile, derived from real progress (no extra state, never

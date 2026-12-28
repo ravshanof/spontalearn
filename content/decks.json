@@ -1,6 +1,120 @@
 {
  "decks": [
   {
+   "id": "start",
+   "title": "Birinçi qadam",
+   "phrases": [
+    {
+     "id": "lp-ship-sheep",
+     "kind": "listen",
+     "en": "ship",
+     "uz": "Kema",
+     "level": 1,
+     "pair": [
+      "ship",
+      "sheep"
+     ]
+    },
+    {
+     "id": "hi",
+     "en": "Hi!",
+     "uz": "Salom!",
+     "level": 1
+    },
+    {
+     "id": "lp-bad-bed",
+     "kind": "listen",
+     "en": "bad",
+     "uz": "Yomon",
+     "level": 1,
+     "pair": [
+      "bad",
+      "bed"
+     ]
+    },
+    {
+     "id": "please",
+     "en": "Please.",
+     "uz": "Iltimos.",
+     "level": 1
+    },
+    {
+     "id": "lp-west-vest",
+     "kind": "listen",
+     "en": "west",
+     "uz": "Ğarb",
+     "level": 1,
+     "pair": [
+      "west",
+      "vest"
+     ]
+    },
+    {
+     "id": "sorry",
+     "en": "Sorry.",
+     "uz": "Keçirasiz.",
+     "level": 1
+    },
+    {
+     "id": "lp-three-tree",
+     "kind": "listen",
+     "en": "three",
+     "uz": "Uç",
+     "level": 1,
+     "pair": [
+      "three",
+      "tree"
+     ]
+    },
+    {
+     "id": "yes",
+     "en": "Yes.",
+     "uz": "Ha.",
+     "level": 1
+    },
+    {
+     "id": "lp-fan-van",
+     "kind": "listen",
+     "en": "fan",
+     "uz": "Ventilyator",
+     "level": 1,
+     "pair": [
+      "fan",
+      "van"
+     ]
+    },
+    {
+     "id": "no",
+     "en": "No.",
+     "uz": "Yoʼq.",
+     "level": 1
+    },
+    {
+     "id": "lp-pin-bin",
+     "kind": "listen",
+     "en": "pin",
+     "uz": "Nina",
+     "level": 1,
+     "pair": [
+      "pin",
+      "bin"
+     ]
+    },
+    {
+     "id": "water-please",
+     "en": "Water, please.",
+     "uz": "Suv, iltimos.",
+     "level": 1
+    },
+    {
+     "id": "good-night",
+     "en": "Good night.",
+     "uz": "Xayrli tun.",
+     "level": 1
+    }
+   ]
+  },
+  {
    "id": "clinic",
    "title": "Klinikada",
    "phrases": [

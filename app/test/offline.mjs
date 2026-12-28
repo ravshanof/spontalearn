@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { setup, DIST, wavBase64, cachedCount, waitAllCached } from "./harness.mjs";
 
-const t = await setup();
+const t = await setup({ startDeck: "clinic" });
 try {
   const manifestCount = JSON.parse(fs.readFileSync(path.join(DIST, "cache-manifest.json"), "utf8")).length;
   await t.goto();

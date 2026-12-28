@@ -23,18 +23,22 @@ has to type.
 - A mobile-only Telegram Mini App: a static site opened inside Telegram's
   webview from the bot's menu button, feeling like a mini app.
 - Works offline after the first load.
-- Short real-life situations as small decks of phrases — 7 decks, 100 phrases,
-  each phrase levelled 1–3: Klinikada, Dorixona, Doʼkon, Maktab, Bolalar
-  maydonçasi, Transport, Qoʼşnilar. A situation unlocks after 3 phrases of the
-  previous one are mastered.
+- A gentle beginner start — a "Birinçi qadam" deck (6 listening minimal pairs
+  plus 7 short chunks, slow audio available) — before the real-life situations,
+  so the first win is one tap away and the first lesson is never too hard.
+- Short real-life situations as small decks of phrases — 7 situation decks, 100
+  phrases, each phrase levelled 1–3: Klinikada, Dorixona, Doʼkon, Maktab,
+  Bolalar maydonçasi, Transport, Qoʼşnilar. A deck unlocks after 3 phrases of
+  the previous one are mastered, or when she chooses it as her goal.
 - Each phrase: Uzbek meaning, English audio, the learner repeats aloud, and a
   local pronunciation check answers "good" or "close, try again" — on "close"
   the missed word is shown big and its own word clip plays, then the phrase.
 - A learning loop: short daily sessions mixing due reviews with new phrases,
   recall cards that ask her to say the English from the Uzbek cue, spaced
   repetition over days, and difficulty levels that rise step by step.
-- Motivation: daily streak, stars, tactile feedback and small celebrations; a
-  profile screen with her learning progress.
+- Motivation: daily streak, stars, badges, tactile feedback, sounds and small
+  celebrations; a one-card daily floor, a chosen practice time and a "what you
+  can say today" list; a profile screen with her learning progress.
 - Uzbek text in the 2026 Uzbek Latin alphabet (see `spontalearn-architecture`).
 - English phrase audio generated ahead of time with Neuphonic's local TTS model
   (NeuTTS); no TTS at runtime.

@@ -2,12 +2,12 @@
 // stars, stats, editable name that persists.
 import { setup } from "./harness.mjs";
 
-const t = await setup();
+const t = await setup({ startDeck: "clinic" });
 try {
   await t.goto();
   const today = await t.page.evaluate(() => spontalearn.today());
   const seed = {
-    v: 2, level: 1, streak: 7, best: 9, last_day: today - 1, name: "Oydin", sessions: 5, good_total: 20, close_total: 4,
+    v: 2, level: 1, deck: "clinic", goal: "clinic", levels: { clinic: 1 }, streak: 7, best: 9, last_day: today - 1, name: "Oydin", sessions: 5, good_total: 20, close_total: 4,
     phrases: {
       "good-morning": { stage: 3, due: today + 5, closes: 0 },
       "need-doctor": { stage: 2, due: today + 5, closes: 0 },
@@ -57,7 +57,7 @@ try {
   await t.goto();
   await t.waitScorer();
   const migrated = await t.pageState();
-  if (!migrated.text.includes("Bugun: 4 ta ibora")) throw new Error("legacy progress did not migrate to due today (2 due + 2 new): " + migrated.text);
+  if (!migrated.text.includes("Bugun: 5 ta ibora")) throw new Error("legacy progress did not migrate to due today in the beginner deck: " + migrated.text);
 
   if (t.errors.length) throw new Error("page errors: " + t.errors.join("; "));
   console.log("profile ok: level-up, hint drop, stars, stats, editable name, v1 migration");

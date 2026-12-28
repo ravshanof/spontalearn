@@ -2,7 +2,7 @@
 // Toʼxtatish), scores and shows the verdict. Uses a stubbed mic level.
 import { setup, wavBase64 } from "./harness.mjs";
 
-const t = await setup();
+const t = await setup({ startDeck: "clinic" });
 try {
   await t.page.evaluateOnNewDocument(() => {
     window.__loud = true;

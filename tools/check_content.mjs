@@ -1,9 +1,11 @@
 // Content proof (be-delusional target): every phrase in the library is valid.
 //   node tools/check_content.mjs
-// Checks 100+ phrases across 7 decks; 2026 Uzbek alphabet only (Ç Ğ Ö Ş ʼ,
-// no sh/ch digraphs, no ʻ); levels 1-3 present in every deck; phrase audio and
-// word clips exist; targets have zero warnings; every phrase's own audio
-// scores "good" in the real Pronunciada WASM core.
+// Checks 100+ phrases across 8 decks; 2026 Uzbek alphabet only (Ç Ğ Ö Ş ʼ,
+// no sh/ch digraphs, no ʻ); the beginner deck ("start") is level 1 with 6
+// listening minimal pairs, every other deck has levels 1-3; phrase audio, word
+// clips and slow clips exist; listening pair words exist as clips; targets have
+// zero warnings; every spoken phrase's own audio scores "good" in the real
+// Pronunciada WASM core; the beginner deck's items are all warm (calibrated).
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -21,7 +23,11 @@ const UZ_OK = /^[A-Za-zÇçĞğÖöŞşʼ .,?!\-—()0-9]+$/;
 function wordSlug(w) { return w.toLowerCase().replace(/[^a-z0-9]/g, ""); }
 function contentWords(t) { return t.match(/[A-Za-z0-9']+/g).map(wordSlug).filter(Boolean); }
 
-if (decks.length < 7) fail(`decks: ${decks.length} < 7`);
+if (decks.length < 8) fail(`decks: ${decks.length} < 8`);
+if (decks[0]?.id !== "start") fail(`first deck should be the beginner deck "start", got ${decks[0]?.id}`);
+let listenCount = 0;
+let startWarm = 0;
+let warmTotal = 0;
 let total = 0;
 const allIds = new Set();
 for (const d of decks) {
@@ -30,7 +36,11 @@ for (const d of decks) {
     if (!UZ_OK.test(d.title)) fail(`deck ${d.id}: title has disallowed characters: ${d.title}`);
     if (/sh|ch/i.test(d.title)) fail(`deck ${d.id}: title uses sh/ch digraph: ${d.title}`);
     const levels = new Set(d.phrases.map((p) => p.level));
-    for (const l of [1, 2, 3]) if (!levels.has(l)) fail(`deck ${d.id}: no level ${l} phrases`);
+    if (d.id === "start") {
+      if ([...levels].some((l) => l !== 1)) fail(`deck start: beginner deck must be level 1 only`);
+    } else {
+      for (const l of [1, 2, 3]) if (!levels.has(l)) fail(`deck ${d.id}: no level ${l} phrases`);
+    }
     for (const p of d.phrases) {
       total++;
       if (allIds.has(p.id)) fail(`duplicate id ${p.id}`);
@@ -39,15 +49,30 @@ for (const d of decks) {
       if (!UZ_OK.test(p.uz)) fail(`${p.id}: uz has disallowed characters: ${p.uz}`);
       if (/sh|ch/i.test(p.uz)) fail(`${p.id}: uz uses sh/ch digraph: ${p.uz}`);
       if (/[ʻ‘’']/.test(p.uz)) fail(`${p.id}: uz uses old apostrophe: ${p.uz}`);
-      if (!p.target || (p.target.warnings || []).length) fail(`${p.id}: target warnings ${JSON.stringify(p.target?.warnings)}`);
-      if (!fs.existsSync(path.join(ROOT, "content/audio", p.id + ".mp3"))) fail(`${p.id}: phrase audio missing`);
-      for (const w of contentWords(p.en)) {
-        if (!fs.existsSync(path.join(ROOT, "content/audio/word", w + ".mp3"))) fail(`${p.id}: word clip missing for "${w}"`);
+      if (p.warm) warmTotal++;
+      if (d.id === "start" && p.warm) startWarm++;
+      if (p.kind === "listen") {
+        listenCount++;
+        if (!Array.isArray(p.pair) || p.pair.length !== 2) fail(`${p.id}: listening item needs a pair of 2 words`);
+        if (p.pair && p.pair[0].toLowerCase() !== p.en.toLowerCase()) fail(`${p.id}: en must be the target (first) pair word`);
+        for (const w of p.pair || []) {
+          if (!fs.existsSync(path.join(ROOT, "content/audio/word", wordSlug(w) + ".mp3"))) fail(`${p.id}: pair word clip missing for "${w}"`);
+        }
+      } else {
+        if (!p.target || (p.target.warnings || []).length) fail(`${p.id}: target warnings ${JSON.stringify(p.target?.warnings)}`);
+        if (!fs.existsSync(path.join(ROOT, "content/audio", p.id + ".mp3"))) fail(`${p.id}: phrase audio missing`);
+        if (!fs.existsSync(path.join(ROOT, "content/audio/slow", p.id + ".mp3"))) fail(`${p.id}: slow audio missing`);
+        for (const w of contentWords(p.en)) {
+          if (!fs.existsSync(path.join(ROOT, "content/audio/word", w + ".mp3"))) fail(`${p.id}: word clip missing for "${w}"`);
+        }
       }
     }
   }
 }
 if (total < 100) fail(`total phrases: ${total} < 100`);
+if (listenCount < 6) fail(`listening minimal pairs: ${listenCount} < 6`);
+if (startWarm !== decks[0].phrases.length) fail(`beginner deck warm items: ${startWarm} of ${decks[0].phrases.length}`);
+if (warmTotal < 5) fail(`warm items total: ${warmTotal} < 5 (calibration missing?)`);
 
 // Every phrase's own audio must score "good" in the real WASM scorer.
 const morpheme = await import(new URL("../prototype/node_modules/pronunciada/index.mjs", import.meta.url));
@@ -71,6 +96,7 @@ function readWav16k(mp3) {
 let scored = 0, good = 0, worst = 1;
 for (const d of decks) {
   for (const p of d.phrases) {
+    if (p.kind === "listen") continue;
     scored++;
     const samples = readWav16k(path.join(ROOT, "content/audio", p.id + ".mp3"));
     const r = scorer.score(samples, p.target, 0.5);
@@ -90,4 +116,4 @@ if (failures.length) {
   if (failures.length > 40) console.error(`  ... and ${failures.length - 40} more`);
   process.exit(1);
 }
-console.log(`content ok: ${decks.length} decks, ${total} phrases, ${scored} phrase clips scored good (worst word prob ${worst.toFixed(3)}), all word clips present, 2026 Uzbek valid`);
+console.log(`content ok: ${decks.length} decks, ${total} phrases (${listenCount} listening pairs, ${warmTotal} warm), ${scored} phrase clips scored good (worst word prob ${worst.toFixed(3)}), slow + word clips present, 2026 Uzbek valid`);

@@ -23,7 +23,7 @@ await page.evaluateOnNewDocument(()=>{
   window.__recBytes=null;
   navigator.mediaDevices.getUserMedia=async()=>({getTracks:()=>[{stop(){}}]});
   window.MediaRecorder=class{start(){} stop(){this.ondataavailable({data:new Blob([window.__recBytes],{type:"audio/wav"})}); this.onstop();}};
-  try { if (!localStorage.getItem("spontalearn:progress")) localStorage.setItem("spontalearn:progress", JSON.stringify({v:3, welcomed:true, deck:"clinic", level:1, levels:{clinic:1}})); } catch(e) {}
+  try { if (!localStorage.getItem("spontalearn:progress")) localStorage.setItem("spontalearn:progress", JSON.stringify({v:3, welcomed:true, deck:"clinic", goal:"clinic", level:1, levels:{clinic:1}})); } catch(e) {}
 });
 const t=Date.now();
 await page.goto(`http://127.0.0.1:${port}/index.html`,{waitUntil:"domcontentloaded"});
