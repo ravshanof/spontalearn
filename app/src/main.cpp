@@ -81,6 +81,7 @@ int total_closes_ = 0;
 bool welcomed_ = false;
 bool hint_done_ = false;
 bool muted_ = false;
+bool confirm_reset_ = false;   // Profile: "Progressni tozalash" waits for a yes
 std::string version_;      // build cache name, shown on Profile
 int combo_ = 0;            // consecutive Good verdicts in the current session   // first-time "Tinglang, keyin takrorlang" hint, gone after first Good
 bool resumed_ = false;   // an unfinished session was restored from saved state
@@ -644,6 +645,25 @@ void render_profile(std::string& html) {
   stat("Yaxshi javoblar", std::to_string(total_good_));
   stat("Qayta urinishlar", std::to_string(total_closes_));
   html += "</div>";
+  // Badges: earned from what she actually did, never random, never lost.
+  struct Badge { const char* title; const char* icon; bool earned; };
+  Badge badges[] = {
+    {"Birinchi mashq", "🌱", total_sessions_ >= 1},
+    {"3 kunlik seriya", "🔥", best_streak_ >= 3},
+    {"10 ibora", "⭐", mastered_all() >= 10},
+  };
+  html += "<h2 class=\"sec\">Nishonlar</h2><div class=\"badges\">";
+  for (const auto& b : badges)
+    html += "<span class=\"ach" + std::string(b.earned ? " on" : "") + "\">" + b.icon + " " +
+            esc(b.title) + (b.earned ? " ✓" : "") + "</span>";
+  html += "</div>";
+  if (confirm_reset_) {
+    html += "<div class=\"confirm\"><p>Hamma natija va yulduzlar tozalanadi. Ismingiz qoladi. Davom etamizmi?</p>";
+    html += "<button class=\"btn danger\" data-action=\"reset_do\">Ha, tozalash</button>";
+    html += "<button class=\"btn\" data-action=\"reset_cancel\">Bekor qilish</button></div>";
+  } else {
+    html += "<button class=\"btn ghost\" data-action=\"reset_ask\">Progressni tozalash</button>";
+  }
   html += "<button class=\"btn\" data-action=\"force_update\">Yangilash (yangi versiya)</button>";
   html += "<button class=\"btn primary big\" data-action=\"home\">Uyga</button>";
   if (!version_.empty()) html += "<p class=\"small\">Versiya: " + esc(version_) + "</p>";
@@ -1067,6 +1087,7 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
   flash_.clear();
   if (phrases_.empty()) { render(); return; }
   if (a != "next") auto_armed_ = false;
+  if (a != "reset_ask" && a != "reset_do" && a != "reset_cancel") confirm_reset_ = false;
 
   if (a.rfind("deck:", 0) == 0) {
     std::string id = a.substr(5);
@@ -1135,6 +1156,38 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
   if (a == "force_update") {
     val sp = val::global("spontalearn");
     if (!sp.isUndefined()) sp.call<void>("forceUpdate");
+    return;
+  }
+  if (a == "reset_ask") {
+    confirm_reset_ = true;
+    render();
+    return;
+  }
+  if (a == "reset_cancel") {
+    confirm_reset_ = false;
+    render();
+    return;
+  }
+  if (a == "reset_do") {
+    // Wipe progress, keep who she is: name and sound preference stay.
+    for (auto& p : prog_) { p.stage = 0; p.due = 0; p.closes = 0; }
+    std::fill(levels_.begin(), levels_.end(), 1);
+    deck_idx_ = 0;
+    deck_level_ = 1;
+    streak_ = 0;
+    best_streak_ = 0;
+    last_day_ = -1;
+    total_sessions_ = 0;
+    total_good_ = 0;
+    total_closes_ = 0;
+    hint_done_ = false;
+    combo_ = 0;
+    confirm_reset_ = false;
+    screen_ = Screen::Home;
+    queue_.clear();
+    reset_card_ui();
+    save_state();
+    render();
     return;
   }
   if (a == "toggle_mute") {

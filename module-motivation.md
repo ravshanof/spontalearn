@@ -40,6 +40,22 @@ without scores, guilt or a server.
   `Yaxshi!` → `Zoʼr!` (2+) → `Ajoyib!` (4+); a Close or not-heard resets the
   combo. No random reward is ever given for a wrong answer.
 
+## Badges
+
+- Three badges on Profile, derived from real progress (no extra state, never
+  random, never revoked): `Birinchi mashq` (at least one completed session),
+  `3 kunlik seriya` (best streak 3+), `10 ibora` (10+ mastered phrases across
+  the library). Earned badges are highlighted with a check; the rest are
+  visible as quiet outlines so she can see what is ahead.
+
+## Reset progress
+
+- Profile has `Progressni tozalash` behind a two-step confirm
+  (`Ha, tozalash` / `Bekor qilish`); cancel changes nothing.
+- Confirming clears phrase stages, stars, levels, deck choice, streak, best
+  streak and counters, re-locks later decks and forgets the first-run hint.
+  It keeps her name and sound preference. Proof: `app/test/badges.mjs`.
+
 ## Mascot: Bulbul
 
 - One character, drawn as an inline SVG with five moods driven by CSS classes:

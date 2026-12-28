@@ -183,6 +183,13 @@ body {
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--shadow); }
 .stat-v { font-size: 1.3rem; font-weight: 800; }
 .stat-l { color: var(--muted); font-size: .85rem; }
+.sec { margin: 6px 0 0; font-size: 1rem; font-weight: 800; }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.ach { font-size: .9rem; font-weight: 700; padding: 8px 12px; border-radius: 999px; border: 1px dashed var(--line); color: var(--muted); background: var(--card); }
+.ach.on { border: 1px solid var(--accent); background: var(--accent-soft, var(--card)); color: var(--fg); box-shadow: var(--shadow); }
+.confirm { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); }
+.confirm p { margin: 0; color: var(--muted); font-size: .92rem; }
+.btn.danger { background: #e5484d; color: #fff; border-color: #e5484d; }
 
 /* multi-deck path + pointer remediation */
 .path { display: flex; flex-wrap: wrap; gap: 6px; }
