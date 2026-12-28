@@ -154,3 +154,11 @@ body {
 .welcome h1 { margin: 0; font-size: 1.8rem; }
 .welcome p { margin: 0; font-size: 1.05rem; }
 .small { font-size: .88rem; color: var(--muted); }
+
+/* Multi-deck path + pointer remediation (be-delusional content slice) */
+.path { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; font-size: .85rem; padding: 7px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; touch-action: manipulation; }
+.chip.current { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.chip.locked { opacity: .45; }
+.chip-n { opacity: .75; font-size: .78rem; }
+.pointer { margin: 2px 0 0; font-size: 2rem; font-weight: 800; letter-spacing: .01em; }

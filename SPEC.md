@@ -11,7 +11,8 @@ parent: spontalearn-goal
 ```
 projects/spontalearn/
 ├── goal.md                          intent and scope   [goal-and-requirements]
-├── content/                         phrases.json, audio/*.mp3
+├── content/                         decks.json (7 decks, 100 phrases),
+│                                    audio/<id>.mp3 + audio/word/<slug>.mp3
 ├── tools/                           make_targets.py, make_audio.py, serve.py, check
 ├── app/                             C++ source, web shell, tests, build.sh
 ├── docs/ops/tailnet.md              hosting runbook
@@ -68,6 +69,17 @@ projects/spontalearn/
   text. No speech-to-text model is used: the phrase is known, so the
   pronunciation scorer compares the recording straight to the phrase's
   expected sounds.
+- **Phrase library: 7 decks, 100 phrases, levelled 1–3.** Decks are ordered as
+  a path; a deck unlocks when 3 phrases of the previous deck are mastered.
+  Difficulty level is per deck. Content is authored in `content/decks.json`
+  (2026 Uzbek letters only, no sh/ch digraphs); `tools/make_targets.py` builds
+  targets + `dist/phrases.tsv`/`dist/decks.tsv`; `tools/make_audio.py` renders
+  phrase audio and a word clip for every content word with NeuTTS;
+  `sh tools/check-content.sh` proves 100% of the library (audio scores good in
+  the real WASM scorer, zero target warnings, Uzbek letters, word clips).
+- **Remediation on "close".** The missed word is shown big (`.pointer`) and
+  `playRemediation(wordSlug, id)` plays `audio/word/<slug>.mp3`, then the full
+  phrase; the sound in question is still named under it.
 - **Local pronunciation scoring: Pronunciada's C++ WASM core.** The learner's
   recording is scored on-device against the phrase's expected sounds; sentence,
   word and per-sound probabilities come back as JSON. English is one 52 MB

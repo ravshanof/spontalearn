@@ -17,10 +17,16 @@ try {
   const good = wavBase64("good-morning");
   const wrong = fs.readFileSync(path.join(ROOT, "prototype/pronunciada-browser/samples/en.wav")).toString("base64");
 
-  // Wrong attempt: close + pointer; no auto-advance.
+  // Wrong attempt: close + pointer word hero + word clip then phrase; no auto-advance.
   let v = await t.sayB64(wrong, "Yana bir bor");
   let c = await t.pageState();
-  if (!c.detail.includes("Good")) throw new Error("close pointer missing: " + JSON.stringify(c));
+  const pointer = await t.page.$eval(".pointer", (el) => el.textContent).catch(() => "");
+  if (!pointer.includes("Good")) throw new Error("close pointer hero missing: " + JSON.stringify(c));
+  const playedAfterClose = await t.page.evaluate(() => window.__played.slice());
+  if (!playedAfterClose.some((p) => p.endsWith("audio/word/good.mp3"))) {
+    throw new Error("word remediation clip not played: " + JSON.stringify(playedAfterClose));
+  }
+  await t.page.waitForFunction(() => window.__played.some((p) => p.endsWith("audio/good-morning.mp3")), { timeout: 4000 });
   await new Promise((r) => setTimeout(r, 1300));
   c = await t.pageState();
   if (c.en !== "Good morning.") throw new Error("close should not auto-advance: " + JSON.stringify(c));

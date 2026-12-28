@@ -1,0 +1,646 @@
+{
+ "decks": [
+  {
+   "id": "clinic",
+   "title": "Klinikada",
+   "phrases": [
+    {
+     "id": "good-morning",
+     "en": "Good morning.",
+     "uz": "Xayrli tong.",
+     "level": 1
+    },
+    {
+     "id": "baby-fever",
+     "en": "My baby has a fever.",
+     "uz": "Bolamning isitmasi bor.",
+     "level": 2
+    },
+    {
+     "id": "he-is-coughing",
+     "en": "He is coughing.",
+     "uz": "U yötalmoqda.",
+     "level": 2
+    },
+    {
+     "id": "need-doctor",
+     "en": "I need a doctor.",
+     "uz": "Menga şifokor kerak.",
+     "level": 1
+    },
+    {
+     "id": "where-pharmacy",
+     "en": "Where is the pharmacy?",
+     "uz": "Dorixona qayerda?",
+     "level": 2
+    },
+    {
+     "id": "how-much",
+     "en": "How much is this?",
+     "uz": "Bu qança turadi?",
+     "level": 1
+    },
+    {
+     "id": "have-appointment",
+     "en": "We have an appointment.",
+     "uz": "Bizda qabul bor.",
+     "level": 3
+    },
+    {
+     "id": "please-help",
+     "en": "Please help me.",
+     "uz": "Iltimos, menga yordam bering.",
+     "level": 2
+    },
+    {
+     "id": "baby-in-pain",
+     "en": "The baby is in pain.",
+     "uz": "Bolamning bir yeri oğriyapti.",
+     "level": 3
+    },
+    {
+     "id": "thank-you",
+     "en": "Thank you.",
+     "uz": "Rahmat.",
+     "level": 1
+    }
+   ]
+  },
+  {
+   "id": "pharmacy",
+   "title": "Dorixona",
+   "phrases": [
+    {
+     "id": "ph-hello",
+     "en": "Hello.",
+     "uz": "Salom.",
+     "level": 1
+    },
+    {
+     "id": "ph-thank-you",
+     "en": "Thank you very much.",
+     "uz": "Katta rahmat.",
+     "level": 1
+    },
+    {
+     "id": "ph-painkiller",
+     "en": "I need painkillers.",
+     "uz": "Menga oğriq dorisi kerak.",
+     "level": 1
+    },
+    {
+     "id": "ph-cough-medicine",
+     "en": "Do you have cough medicine?",
+     "uz": "Sizda yötalga qarşi dori bormi?",
+     "level": 1
+    },
+    {
+     "id": "ph-how-many-times",
+     "en": "How many times a day?",
+     "uz": "Kuniga neça marta?",
+     "level": 1
+    },
+    {
+     "id": "ph-for-my-baby",
+     "en": "It is for my baby.",
+     "uz": "Bu bolam uçun.",
+     "level": 2
+    },
+    {
+     "id": "ph-prescription",
+     "en": "Here is my prescription.",
+     "uz": "Mana retseptim.",
+     "level": 2
+    },
+    {
+     "id": "ph-three-days",
+     "en": "I have had a fever for three days.",
+     "uz": "Uç kundan beri isitmam bor.",
+     "level": 2
+    },
+    {
+     "id": "ph-doctor-said",
+     "en": "My doctor said to take this.",
+     "uz": "Şifokorim buni içişni aytdi.",
+     "level": 2
+    },
+    {
+     "id": "ph-after-food",
+     "en": "Should I take it after food?",
+     "uz": "Buni ovqatdan keyin içsam boʼladimi?",
+     "level": 2
+    },
+    {
+     "id": "ph-allergic",
+     "en": "I am allergic to penicillin.",
+     "uz": "Menda penitsillinga allergiya bor.",
+     "level": 3
+    },
+    {
+     "id": "ph-side-effects",
+     "en": "Does it have any side effects?",
+     "uz": "Uning nojoʼya taʼsirlari bormi?",
+     "level": 3
+    },
+    {
+     "id": "ph-breastfeeding",
+     "en": "I am breastfeeding.",
+     "uz": "Men bola emizmoqdaman.",
+     "level": 3
+    },
+    {
+     "id": "ph-another-pharmacy",
+     "en": "Is there another pharmacy nearby?",
+     "uz": "Yaqin atrofda başqa dorixona bormi?",
+     "level": 3
+    },
+    {
+     "id": "ph-keep-cold",
+     "en": "Does it need to be kept in the fridge?",
+     "uz": "Buni muzlatgiçda saqlaş kerakmi?",
+     "level": 3
+    }
+   ]
+  },
+  {
+   "id": "shop",
+   "title": "Doʼkon",
+   "phrases": [
+    {
+     "id": "shop-how-much",
+     "en": "How much is this?",
+     "uz": "Bu qança turadi?",
+     "level": 1
+    },
+    {
+     "id": "shop-card",
+     "en": "Can I pay by card?",
+     "uz": "Karta bilan toʼlasam boʼladimi?",
+     "level": 1
+    },
+    {
+     "id": "shop-bag",
+     "en": "Do you have a bag?",
+     "uz": "Sizda paket bormi?",
+     "level": 1
+    },
+    {
+     "id": "shop-looking",
+     "en": "I am just looking, thank you.",
+     "uz": "Men faqat qarayapman, rahmat.",
+     "level": 1
+    },
+    {
+     "id": "shop-where-milk",
+     "en": "Where is the milk?",
+     "uz": "Sut qayerda?",
+     "level": 1
+    },
+    {
+     "id": "shop-fresh",
+     "en": "Is this fresh?",
+     "uz": "Bu yangimi?",
+     "level": 2
+    },
+    {
+     "id": "shop-kilo",
+     "en": "One kilo, please.",
+     "uz": "Bir kilo, iltimos.",
+     "level": 2
+    },
+    {
+     "id": "shop-cheaper",
+     "en": "Is there a cheaper one?",
+     "uz": "Arzonroği bormi?",
+     "level": 2
+    },
+    {
+     "id": "shop-receipt",
+     "en": "Can I have a receipt?",
+     "uz": "Çek bera olasizmi?",
+     "level": 2
+    },
+    {
+     "id": "shop-closed",
+     "en": "What time do you close?",
+     "uz": "Soat neçada yopilasiz?",
+     "level": 2
+    },
+    {
+     "id": "shop-discount",
+     "en": "Is there a discount on this?",
+     "uz": "Bunga çegirma bormi?",
+     "level": 3
+    },
+    {
+     "id": "shop-size",
+     "en": "Do you have this in a bigger size?",
+     "uz": "Bu kattaroq razmerda bormi?",
+     "level": 3
+    },
+    {
+     "id": "shop-return",
+     "en": "Can I return it if it does not fit?",
+     "uz": "Mos kelmasa, qaytara olamanmi?",
+     "level": 3
+    },
+    {
+     "id": "shop-try",
+     "en": "Can I try it on?",
+     "uz": "Kiyib koʼrsam boʼladimi?",
+     "level": 3
+    },
+    {
+     "id": "shop-colour",
+     "en": "Do you have this in another colour?",
+     "uz": "Buning boşqa rangi bormi?",
+     "level": 3
+    }
+   ]
+  },
+  {
+   "id": "school",
+   "title": "Maktab",
+   "phrases": [
+    {
+     "id": "sch-first-day",
+     "en": "It is his first day at school.",
+     "uz": "Bu uning maktabdagi birinçi kuni.",
+     "level": 1
+    },
+    {
+     "id": "sch-teacher",
+     "en": "Where is the teacher?",
+     "uz": "Öqituvçi qayerda?",
+     "level": 1
+    },
+    {
+     "id": "sch-name",
+     "en": "His name is Ali.",
+     "uz": "Uning ismi Ali.",
+     "level": 1
+    },
+    {
+     "id": "sch-lunch",
+     "en": "Here is his lunch.",
+     "uz": "Mana uning tuşligi.",
+     "level": 1
+    },
+    {
+     "id": "sch-pickup",
+     "en": "I am here to pick up my son.",
+     "uz": "Men oğlimni olib ketgani keldim.",
+     "level": 1
+    },
+    {
+     "id": "sch-absent",
+     "en": "He was sick yesterday.",
+     "uz": "U keça kasal edi.",
+     "level": 2
+    },
+    {
+     "id": "sch-homework",
+     "en": "Is there any homework?",
+     "uz": "Uyga vazifa bormi?",
+     "level": 2
+    },
+    {
+     "id": "sch-early",
+     "en": "He needs to leave early today.",
+     "uz": "U bugun erta ketişi kerak.",
+     "level": 2
+    },
+    {
+     "id": "sch-late",
+     "en": "Sorry, we are late.",
+     "uz": "Keçirasiz, biz keçikdik.",
+     "level": 2
+    },
+    {
+     "id": "sch-allergy",
+     "en": "He is allergic to nuts.",
+     "uz": "Uning yongʼoqqa allergiyasi bor.",
+     "level": 2
+    },
+    {
+     "id": "sch-bully",
+     "en": "Someone is bothering him.",
+     "uz": "Kimdir uni bezovta qilyapti.",
+     "level": 3
+    },
+    {
+     "id": "sch-progress",
+     "en": "How is he doing in class?",
+     "uz": "U sinfda qanday oʼqiyapti?",
+     "level": 3
+    },
+    {
+     "id": "sch-meeting",
+     "en": "When is the parent meeting?",
+     "uz": "Ota-onalar yigişi qaçonda?",
+     "level": 3
+    },
+    {
+     "id": "sch-lunchbox",
+     "en": "He forgot his lunch box.",
+     "uz": "U tuşlik qutisini unutib qoldirdi.",
+     "level": 3
+    },
+    {
+     "id": "sch-contact",
+     "en": "Please call me if anything happens.",
+     "uz": "Biror narsa boʼlsa, iltimos, menga qoʼngʼiroq qiling.",
+     "level": 3
+    }
+   ]
+  },
+  {
+   "id": "playground",
+   "title": "Bolalar maydonçasi",
+   "phrases": [
+    {
+     "id": "play-here",
+     "en": "Can my son play here?",
+     "uz": "Oğlim bu yerda oʼynasa boʼladimi?",
+     "level": 1
+    },
+    {
+     "id": "play-turn",
+     "en": "Wait for your turn.",
+     "uz": "Navbatingni kut.",
+     "level": 1
+    },
+    {
+     "id": "play-careful",
+     "en": "Be careful!",
+     "uz": "Ehtiyot boʼl!",
+     "level": 1
+    },
+    {
+     "id": "play-nice-meet",
+     "en": "Nice to meet you.",
+     "uz": "Tanişganimizdan xurşandman.",
+     "level": 1
+    },
+    {
+     "id": "play-age",
+     "en": "How old is your child?",
+     "uz": "Farzandingiz neça yaşda?",
+     "level": 1
+    },
+    {
+     "id": "play-name",
+     "en": "What is your name?",
+     "uz": "Ismingiz nima?",
+     "level": 2
+    },
+    {
+     "id": "play-together",
+     "en": "Let's play together.",
+     "uz": "Keling, birga oʼynaymiz.",
+     "level": 2
+    },
+    {
+     "id": "play-shy",
+     "en": "He is a little shy.",
+     "uz": "U biroz uyaltir.",
+     "level": 2
+    },
+    {
+     "id": "play-push",
+     "en": "Please do not push.",
+     "uz": "Iltimos, itarmang.",
+     "level": 2
+    },
+    {
+     "id": "play-which",
+     "en": "Which one is your child?",
+     "uz": "Qaysi biri sizning farzandingiz?",
+     "level": 2
+    },
+    {
+     "id": "play-tired",
+     "en": "We should go home, he is tired.",
+     "uz": "Uyga ketişimiz kerak, u çarçadi.",
+     "level": 3
+    },
+    {
+     "id": "play-water",
+     "en": "Would you like some water?",
+     "uz": "Bir oz suv istaysizmi?",
+     "level": 3
+    },
+    {
+     "id": "play-fell",
+     "en": "He fell down. Is he okay?",
+     "uz": "U yiqildi. Yaxşimi?",
+     "level": 3
+    },
+    {
+     "id": "play-toys",
+     "en": "We share the toys.",
+     "uz": "Biz oʼyinçoqlarni boʼlişamiz.",
+     "level": 3
+    },
+    {
+     "id": "play-tomorrow",
+     "en": "See you tomorrow!",
+     "uz": "Ertaga koʼrişgunça!",
+     "level": 3
+    }
+   ]
+  },
+  {
+   "id": "transport",
+   "title": "Transport",
+   "phrases": [
+    {
+     "id": "bus-city",
+     "en": "Does this bus go to the city centre?",
+     "uz": "Bu avtobus şahar markaziga boradimi?",
+     "level": 1
+    },
+    {
+     "id": "bus-stop",
+     "en": "Where is the bus stop?",
+     "uz": "Avtobus bekati qayerda?",
+     "level": 1
+    },
+    {
+     "id": "bus-ticket",
+     "en": "One ticket, please.",
+     "uz": "Bitta çipta, iltimos.",
+     "level": 1
+    },
+    {
+     "id": "bus-airport",
+     "en": "How much to the airport?",
+     "uz": "Aeroportga qança?",
+     "level": 1
+    },
+    {
+     "id": "bus-stop-here",
+     "en": "Please stop here.",
+     "uz": "Iltimos, şu yerda toʼxtang.",
+     "level": 1
+    },
+    {
+     "id": "bus-card",
+     "en": "Do you take cards?",
+     "uz": "Karta qabul qilasizmi?",
+     "level": 2
+    },
+    {
+     "id": "bus-how-long",
+     "en": "How long does it take?",
+     "uz": "Qança vaqt ketadi?",
+     "level": 2
+    },
+    {
+     "id": "bus-transfer",
+     "en": "Do I need to change buses?",
+     "uz": "Avtobusni almaştirişim kerakmi?",
+     "level": 2
+    },
+    {
+     "id": "bus-late",
+     "en": "Is the bus late?",
+     "uz": "Avtobus keçikyaptimi?",
+     "level": 2
+    },
+    {
+     "id": "bus-walk",
+     "en": "I want to walk.",
+     "uz": "Men piyoda yurişni xohlayman.",
+     "level": 2
+    },
+    {
+     "id": "bus-turn",
+     "en": "Turn left at the traffic light.",
+     "uz": "Svetoforda çapga buriling.",
+     "level": 3
+    },
+    {
+     "id": "bus-route",
+     "en": "Which line goes to the hospital?",
+     "uz": "Qaysi yoʼnaliş kasalxonaga boradi?",
+     "level": 3
+    },
+    {
+     "id": "bus-stroller",
+     "en": "Is there a lift for the buggy?",
+     "uz": "Aravça uçun lift bormi?",
+     "level": 3
+    },
+    {
+     "id": "bus-missed",
+     "en": "I think I missed my stop.",
+     "uz": "Men bekatimni oʼtkazib yubordim.",
+     "level": 3
+    },
+    {
+     "id": "bus-last",
+     "en": "The last bus leaves at ten.",
+     "uz": "Soʼnggi avtobus soat oʼnda joʼnaydi.",
+     "level": 3
+    }
+   ]
+  },
+  {
+   "id": "neighbours",
+   "title": "Qoʼşnilar",
+   "phrases": [
+    {
+     "id": "nb-hi",
+     "en": "Hi, I am your new neighbour.",
+     "uz": "Salom, men sizning yangi qoʼşningizman.",
+     "level": 1
+    },
+    {
+     "id": "nb-moved",
+     "en": "We moved in last week.",
+     "uz": "Biz oʼtgan hafta koʼçib keldik.",
+     "level": 1
+    },
+    {
+     "id": "nb-help",
+     "en": "Can you help me?",
+     "uz": "Menga yordam bera olasizmi?",
+     "level": 1
+    },
+    {
+     "id": "nb-package",
+     "en": "This package is for you.",
+     "uz": "Bu posilka sizga.",
+     "level": 1
+    },
+    {
+     "id": "nb-welcome",
+     "en": "Welcome to the building!",
+     "uz": "Binomizga xoş kelibsiz!",
+     "level": 1
+    },
+    {
+     "id": "nb-wifi",
+     "en": "Do you know the Wi-Fi password?",
+     "uz": "Wi-Fi parolini bilasizmi?",
+     "level": 2
+    },
+    {
+     "id": "nb-noise",
+     "en": "Sorry for the noise.",
+     "uz": "Şovqin uçun keçirasiz.",
+     "level": 2
+    },
+    {
+     "id": "nb-sugar",
+     "en": "Can I borrow a little sugar?",
+     "uz": "Bir oz şakar qarzga olsam boʼladimi?",
+     "level": 2
+    },
+    {
+     "id": "nb-trash",
+     "en": "What day is trash day?",
+     "uz": "Axlat qaysi kuni çiqariladi?",
+     "level": 2
+    },
+    {
+     "id": "nb-tea",
+     "en": "Would you like to come over for tea?",
+     "uz": "Çoyga kelmoqçimisiz?",
+     "level": 2
+    },
+    {
+     "id": "nb-heater",
+     "en": "My heater is not working.",
+     "uz": "Mening istiğiçim işlamayapti.",
+     "level": 3
+    },
+    {
+     "id": "nb-car",
+     "en": "Is this your car?",
+     "uz": "Bu sizning maşinangizmi?",
+     "level": 3
+    },
+    {
+     "id": "nb-door",
+     "en": "Please close the main door at night.",
+     "uz": "Keçasi asosiy eşikni yopib qoʼying.",
+     "level": 3
+    },
+    {
+     "id": "nb-locked",
+     "en": "I locked myself out.",
+     "uz": "Men eşikni yopib, taşqarida qoldim.",
+     "level": 3
+    },
+    {
+     "id": "nb-numbers",
+     "en": "Let's exchange phone numbers.",
+     "uz": "Telefon raqamlarimizni almaştirib olamiz.",
+     "level": 3
+    }
+   ]
+  }
+ ]
+}

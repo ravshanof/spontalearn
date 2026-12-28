@@ -48,6 +48,13 @@ struct Phrase {
   std::string en;
   std::string uz;
   int level = 1;
+  std::string deck;
+};
+
+struct Deck {
+  std::string id;
+  std::string title;
+  std::vector<int> phrases;   // indices into phrases_
 };
 
 struct Prog {
@@ -57,11 +64,13 @@ struct Prog {
 };
 
 std::vector<Phrase> phrases_;
+std::vector<Deck> decks_;
 std::vector<Prog> prog_;
-std::string deck_title_ = "Klinikada";
+int deck_idx_ = 0;
+std::vector<int> levels_;      // per-deck difficulty level (1..3)
 
-// Saved deck state.
-int deck_level_ = 1;
+// Saved state.
+int deck_level_ = 1;           // = levels_[deck_idx_]
 int streak_ = 0;
 int best_streak_ = 0;
 int last_day_ = -1;
@@ -135,13 +144,28 @@ void clear_verdict() {
   pointer_omitted_ = false;
 }
 
+const std::vector<int>& cur() { return decks_[deck_idx_].phrases; }
+const std::string& deck_title() { return decks_[deck_idx_].title; }
+
 int max_level() {
   int m = 1;
-  for (const auto& p : phrases_) m = std::max(m, p.level);
+  for (int i : cur()) m = std::max(m, phrases_[i].level);
   return m;
 }
 
 int mastered_total() {
+  int n = 0;
+  for (int i : cur()) n += (prog_[i].stage >= 2) ? 1 : 0;
+  return n;
+}
+
+int mastered_in_deck(int d) {
+  int n = 0;
+  for (int i : decks_[d].phrases) n += (prog_[i].stage >= 2) ? 1 : 0;
+  return n;
+}
+
+int mastered_all() {
   int n = 0;
   for (const auto& p : prog_) n += (p.stage >= 2) ? 1 : 0;
   return n;
@@ -149,7 +173,7 @@ int mastered_total() {
 
 int stars_total() {
   int n = 0;
-  for (const auto& p : prog_) n += p.stage >= 3 ? 3 : (p.stage <= 0 ? 0 : p.stage);
+  for (int i : cur()) n += prog_[i].stage >= 3 ? 3 : (prog_[i].stage <= 0 ? 0 : prog_[i].stage);
   return n;
 }
 
@@ -159,27 +183,41 @@ std::string display_name() {
 
 int mastered_at_level(int level) {
   int n = 0;
-  for (size_t i = 0; i < phrases_.size(); i++)
+  for (int i : cur())
     if (phrases_[i].level == level && prog_[i].stage >= 2) n++;
   return n;
 }
 
 int due_count(int today) {
   int n = 0;
-  for (size_t i = 0; i < phrases_.size(); i++)
+  for (int i : cur())
     if (prog_[i].stage >= 1 && prog_[i].due <= today) n++;
   return n;
 }
 
 int new_count() {
   int n = 0;
-  for (size_t i = 0; i < phrases_.size(); i++)
+  for (int i : cur())
     if (prog_[i].stage == 0 && phrases_[i].level <= deck_level_) n++;
   return n;
 }
 
+bool deck_unlocked(int d) {
+  return d == 0 || mastered_in_deck(d - 1) >= kUnlockMastered;
+}
+
+void sync_level_from_current() { deck_level_ = levels_[deck_idx_]; }
+
+void set_current_deck(int d) {
+  if (d < 0 || d >= static_cast<int>(decks_.size())) return;
+  deck_idx_ = d;
+  deck_level_ = levels_[deck_idx_];
+}
+
 void load_state() {
   prog_.assign(phrases_.size(), Prog{});
+  levels_.assign(decks_.size(), 1);
+  deck_idx_ = 0;
   deck_level_ = 1;
   streak_ = 0;
   best_streak_ = 0;
@@ -209,7 +247,25 @@ void load_state() {
       return;
     }
     if (!j.is_object()) return;
+    if (j.contains("deck") && j["deck"].is_string()) {
+      std::string want = j["deck"].get<std::string>();
+      for (size_t d = 0; d < decks_.size(); d++)
+        if (decks_[d].id == want && deck_unlocked(static_cast<int>(d))) deck_idx_ = static_cast<int>(d);
+    }
+    if (j.contains("levels") && j["levels"].is_object()) {
+      for (const auto& [id, v] : j["levels"].items()) {
+        if (!v.is_number_integer()) continue;
+        for (size_t d = 0; d < decks_.size(); d++)
+          if (decks_[d].id == id) levels_[d] = std::max(1, std::min(3, v.get<int>()));
+      }
+    }
     deck_level_ = j.value("level", 1);
+    if (j.contains("levels") && j["levels"].is_object() && j["levels"].contains(decks_[deck_idx_].id)) {
+      deck_level_ = levels_[deck_idx_];
+    } else {
+      levels_[0] = std::max(1, std::min(3, deck_level_));   // legacy single-deck level
+    }
+    deck_level_ = levels_[deck_idx_];
     streak_ = j.value("streak", 0);
     best_streak_ = j.value("best", 0);
     last_day_ = j.value("last_day", -1);
@@ -231,14 +287,19 @@ void load_state() {
     }
   } catch (...) {
   }
-  if (deck_level_ < 1) deck_level_ = 1;
-  if (deck_level_ > max_level()) deck_level_ = max_level();
+  levels_[deck_idx_] = std::max(1, std::min(3, deck_level_));
+  deck_level_ = levels_[deck_idx_];
 }
 
 void save_state() {
   json j;
-  j["v"] = 2;
+  j["v"] = 3;
+  levels_[deck_idx_] = deck_level_;
   j["level"] = deck_level_;
+  j["deck"] = decks_[deck_idx_].id;
+  json lv = json::object();
+  for (size_t d = 0; d < decks_.size(); d++) lv[decks_[d].id] = levels_[d];
+  j["levels"] = lv;
   j["streak"] = streak_;
   j["best"] = best_streak_;
   j["last_day"] = last_day_;
@@ -259,6 +320,7 @@ void maybe_level_up() {
   int mx = max_level();
   while (deck_level_ < mx && mastered_at_level(deck_level_) >= kUnlockMastered)
     deck_level_++;
+  if (deck_idx_ < static_cast<int>(levels_.size())) levels_[deck_idx_] = deck_level_;
 }
 
 bool is_recall(int i) {
@@ -278,17 +340,15 @@ void build_session() {
   practice_ = false;
   queue_.clear();
   std::vector<int> due;
-  for (size_t i = 0; i < phrases_.size(); i++)
-    if (prog_[i].stage >= 1 && prog_[i].due <= today) due.push_back(static_cast<int>(i));
-  std::stable_sort(due.begin(), due.end(),
-                   [](int a, int b) { return false; });
+  for (int i : cur())
+    if (prog_[i].stage >= 1 && prog_[i].due <= today) due.push_back(i);
   for (int i : due) {
     if (static_cast<int>(queue_.size()) >= kSessionSize) break;
     queue_.push_back(i);
   }
-  for (size_t i = 0; i < phrases_.size() && static_cast<int>(queue_.size()) < kSessionSize; i++) {
-    if (prog_[i].stage == 0 && phrases_[i].level <= deck_level_)
-      queue_.push_back(static_cast<int>(i));
+  for (int i : cur()) {
+    if (static_cast<int>(queue_.size()) >= kSessionSize) break;
+    if (prog_[i].stage == 0 && phrases_[i].level <= deck_level_) queue_.push_back(i);
   }
   retried_.assign(phrases_.size(), false);
   qpos_ = 0;
@@ -301,10 +361,9 @@ void build_practice() {
   practice_ = true;
   queue_.clear();
   std::vector<int> pool;
-  for (size_t i = 0; i < phrases_.size(); i++) {
-    if (phrases_[i].level <= deck_level_) pool.push_back(static_cast<int>(i));
+  for (int i : cur()) {
+    if (phrases_[i].level <= deck_level_) pool.push_back(i);
   }
-  std::stable_sort(pool.begin(), pool.end(), [](int a, int b) { return false; });
   // Earliest due first (and new ones last), so practice follows the plan.
   std::sort(pool.begin(), pool.end(), [](int a, int b) {
     return prog_[a].due < prog_[b].due;
@@ -323,7 +382,7 @@ void build_practice() {
 int next_due_day() {
   int best = -1;
   int today = js_today();
-  for (size_t i = 0; i < phrases_.size(); i++) {
+  for (int i : cur()) {
     if (prog_[i].stage >= 1 && prog_[i].due > today) {
       if (best < 0 || prog_[i].due < best) best = prog_[i].due;
     }
@@ -387,16 +446,31 @@ void render_home(std::string& html) {
   int fresh = new_count();
   int want = std::min(kSessionSize, due + fresh);
   int mx = max_level();
-  html += "<header class=\"top\"><span class=\"deck\">" + esc(deck_title_) +
+  html += "<header class=\"top\"><span class=\"deck\">" + esc(deck_title()) +
           "</span><span class=\"streak\">🔥 " + std::to_string(streak_) + " kun</span></header>";
   html += "<section class=\"home\">";
   html += "<p class=\"greet\">Salom, " + esc(display_name()) + "!</p>";
+  html += "<nav class=\"path\" aria-label=\"Vaziyatlar\">";
+  for (size_t d = 0; d < decks_.size(); d++) {
+    bool unlocked = deck_unlocked(static_cast<int>(d));
+    bool current = static_cast<int>(d) == deck_idx_;
+    html += "<button class=\"chip" + std::string(current ? " current" : "") +
+            (unlocked ? "" : " locked") + "\" data-action=\"deck:" + esc(decks_[d].id) + "\"" +
+            (unlocked ? "" : " disabled") + ">";
+    html += esc(decks_[d].title);
+    if (!unlocked) html += " 🔒";
+    else html += " <span class=\"chip-n\">" + std::to_string(mastered_in_deck(static_cast<int>(d))) +
+                 "/" + std::to_string(decks_[d].phrases.size()) + "</span>";
+    html += "</button>";
+  }
+  html += "</nav>";
   html += "<div class=\"levelrow\"><span class=\"badge\">Daraja " + std::to_string(deck_level_) +
           "</span><span class=\"pips\">";
   for (int l = 1; l <= mx; l++)
     html += std::string("<i class=\"pip") + (l <= deck_level_ ? " on" : "") + "\"></i>";
   html += "</span></div>";
   html += "<p class=\"progress-line\">Oʼzlashtirildi: " + std::to_string(mastered_total()) +
+          " / " + std::to_string(cur().size()) + " · Kutubxona: " + std::to_string(mastered_all()) +
           " / " + std::to_string(phrases_.size()) + "</p>";
   if (want > 0) {
     html += "<p class=\"due-line\">Bugun: " + std::to_string(want) + " ta ibora · " +
@@ -432,9 +506,9 @@ void render_profile(std::string& html) {
     html += "<div class=\"stat\"><span class=\"stat-v\">" + esc(value) +
             "</span><span class=\"stat-l\">" + esc(label) + "</span></div>";
   };
-  stat("Oʼzlashtirildi", std::to_string(mastered_total()) + " / " + std::to_string(phrases_.size()));
+  stat("Oʼzlashtirildi", std::to_string(mastered_total()) + " / " + std::to_string(cur().size()));
   stat("Daraja", std::to_string(deck_level_) + " / " + std::to_string(max_level()));
-  stat("Yulduzlar", std::to_string(stars_total()) + " / " + std::to_string(phrases_.size() * 3));
+  stat("Yulduzlar", std::to_string(stars_total()) + " / " + std::to_string(cur().size() * 3));
   stat("Bugungi seriya", std::to_string(streak_) + " kun");
   stat("Eng uzun seriya", std::to_string(best_streak_) + " kun");
   stat("Mashqlar", std::to_string(total_sessions_));
@@ -453,7 +527,7 @@ void render_card(std::string& html) {
 
   html += "<header class=\"top\">";
   html += "<button class=\"back\" data-action=\"home\" aria-label=\"Orqaga\">←</button>";
-  html += "<span class=\"deck\">" + esc(deck_title_) + "</span>";
+  html += "<span class=\"deck\">" + esc(deck_title()) + "</span>";
   html += "<span class=\"dots\" aria-hidden=\"true\">";
   for (size_t k = 0; k < queue_.size(); k++)
     html += std::string("<i class=\"dot") + (static_cast<int>(k) < qpos_ ? " done" : (static_cast<int>(k) == qpos_ ? " now" : "")) + "\"></i>";
@@ -487,9 +561,6 @@ void render_card(std::string& html) {
     verdict = "Eshitilmadi — yana bir bor";
   } else if (kind_ == Kind::Close) {
     verdict = "Yana bir bor";
-    detail = pointer_word_;
-    if (!pointer_sound_.empty()) detail += " · /" + pointer_sound_ + "/";
-    if (pointer_omitted_) detail += " — aytilmadi";
   }
   if (recording_ && flash_.empty()) {
     html += "<div class=\"verdict\" aria-live=\"polite\"><span class=\"rec\">"
@@ -498,7 +569,14 @@ void render_card(std::string& html) {
   } else {
     html += "<div class=\"verdict\" aria-live=\"polite\">" + esc(verdict) + "</div>";
   }
-  html += "<div class=\"detail\">" + esc(detail) + "</div>";
+  if (kind_ == Kind::Close && !pointer_word_.empty() && flash_.empty()) {
+    // Remediation: the missed word is the hero, with its own audio clip.
+    html += "<p class=\"pointer\">" + esc(pointer_word_) + "</p>";
+    std::string sub = pointer_omitted_ ? "aytilmadi" : (!pointer_sound_.empty() ? "/" + pointer_sound_ + "/" : "");
+    html += "<div class=\"detail\">" + esc(sub) + "</div>";
+  } else {
+    html += "<div class=\"detail\">" + esc(detail) + "</div>";
+  }
 
   html += "<div class=\"actions\">";
   if (!hide_en) html += "<button class=\"btn\" data-action=\"play\">Tinglang</button>";
@@ -567,7 +645,7 @@ void render_summary(std::string& html) {
     html += "<p class=\"milestone\">Seriya: " + std::to_string(streak_) + " kun! Ajoyib davom!</p>";
   }
   html += "<p class=\"progress-line\">Oʼzlashtirildi: " + std::to_string(mastered_total()) +
-          " / " + std::to_string(phrases_.size()) + " · Daraja " + std::to_string(deck_level_) +
+          " / " + std::to_string(cur().size()) + " · Daraja " + std::to_string(deck_level_) +
           "</p>";
   html += "<button class=\"btn primary big\" data-action=\"home\">Uyga</button>";
   html += "</section>";
@@ -637,6 +715,16 @@ void judge(const json& result, double seconds) {
     }
   }
   if (weakest) pointer_sound_ = weakest->value("ipa", "");
+}
+
+// Slug shared with the audio build (tools/make_audio.py): lowercase a-z0-9.
+std::string word_slug(const std::string& w) {
+  std::string out;
+  for (unsigned char c : w) {
+    if (c >= 'A' && c <= 'Z') out += static_cast<char>(c - 'A' + 'a');
+    else if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) out += static_cast<char>(c);
+  }
+  return out;
 }
 
 // A Good or Close verdict updates the phrase's spaced-repetition state.
@@ -740,16 +828,10 @@ EMSCRIPTEN_KEEPALIVE void sp_set_debug(int on) {
   render();
 }
 
-EMSCRIPTEN_KEEPALIVE void sp_set_deck(const char* tsv) {
+EMSCRIPTEN_KEEPALIVE void sp_set_deck(const char* decks_tsv, const char* phrases_tsv) {
+  decks_.clear();
   phrases_.clear();
-  std::string text = tsv ? tsv : "";
-  size_t pos = 0;
-  while (pos < text.size()) {
-    size_t end = text.find('\n', pos);
-    if (end == std::string::npos) end = text.size();
-    std::string line = text.substr(pos, end - pos);
-    pos = end + 1;
-    if (line.empty()) continue;
+  auto split = [](const std::string& line) {
     std::vector<std::string> cols;
     size_t start = 0;
     while (true) {
@@ -758,10 +840,42 @@ EMSCRIPTEN_KEEPALIVE void sp_set_deck(const char* tsv) {
       cols.push_back(line.substr(start, t - start));
       start = t + 1;
     }
-    if (cols.size() < 3) continue;
-    int level = cols.size() >= 4 ? std::atoi(cols[3].c_str()) : 1;
-    phrases_.push_back({cols[0], cols[1], cols[2], level < 1 ? 1 : level});
+    return cols;
+  };
+  {
+    std::string text = decks_tsv ? decks_tsv : "";
+    size_t pos = 0;
+    while (pos < text.size()) {
+      size_t end = text.find('\n', pos);
+      if (end == std::string::npos) end = text.size();
+      std::string line = text.substr(pos, end - pos);
+      pos = end + 1;
+      if (line.empty()) continue;
+      auto cols = split(line);
+      if (cols.size() < 2) continue;
+      decks_.push_back({cols[0], cols[1], {}});
+    }
   }
+  {
+    std::string text = phrases_tsv ? phrases_tsv : "";
+    size_t pos = 0;
+    while (pos < text.size()) {
+      size_t end = text.find('\n', pos);
+      if (end == std::string::npos) end = text.size();
+      std::string line = text.substr(pos, end - pos);
+      pos = end + 1;
+      if (line.empty()) continue;
+      auto cols = split(line);
+      if (cols.size() < 5) continue;
+      int level = std::atoi(cols[3].c_str());
+      int idx = static_cast<int>(phrases_.size());
+      phrases_.push_back({cols[0], cols[1], cols[2], level < 1 ? 1 : level, cols[4]});
+      for (auto& d : decks_)
+        if (d.id == cols[4]) { d.phrases.push_back(idx); break; }
+    }
+  }
+  if (decks_.empty()) decks_.push_back({"", "Klinikada", {}});
+  deck_idx_ = 0;
   screen_ = Screen::Home;
   queue_.clear();
   reset_card_ui();
@@ -778,6 +892,20 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
   if (phrases_.empty()) { render(); return; }
   if (a != "next") auto_armed_ = false;
 
+  if (a.rfind("deck:", 0) == 0) {
+    std::string id = a.substr(5);
+    for (size_t d = 0; d < decks_.size(); d++) {
+      if (decks_[d].id == id && deck_unlocked(static_cast<int>(d))) {
+        set_current_deck(static_cast<int>(d));
+        queue_.clear();
+        reset_card_ui();
+        save_state();
+        render();
+        return;
+      }
+    }
+    return;
+  }
   if (a == "copy") {
     val sp = val::global("spontalearn");
     if (!sp.isUndefined()) sp.call<void>("copy", last_raw_);
@@ -891,9 +1019,15 @@ EMSCRIPTEN_KEEPALIVE void sp_on_result(const char* result_json, double seconds) 
     int i = queue_[qpos_];
     bool was_recall = is_recall(i);
     apply_verdict(i);
-    if (kind_ == Kind::Close && was_recall) {
+    if (kind_ == Kind::Close) {
       val sp = val::global("spontalearn");
-      if (!sp.isUndefined()) sp.call<void>("playAudio", phrases_[i].id);
+      std::string slug = word_slug(pointer_word_);
+      if (!sp.isUndefined()) {
+        if (!slug.empty())
+          sp.call<void>("playRemediation", slug, phrases_[i].id);
+        else if (was_recall)
+          sp.call<void>("playAudio", phrases_[i].id);
+      }
     }
     if (kind_ == Kind::Good && !debug_) {
       auto_armed_ = true;

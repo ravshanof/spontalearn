@@ -203,6 +203,22 @@
         if (mod) mod.ccall("sp_set_error", null, ["string"], ["Audio ochilmadi"]);
       });
     },
+    // Remediation after "Yana bir bor": the missed word's own clip, then the
+    // whole phrase, so the learner hears the fix in context.
+    playRemediation(wordSlug, id) {
+      try {
+        const word = new Audio("audio/word/" + encodeURIComponent(wordSlug) + ".mp3");
+        let followed = false;
+        const follow = () => {
+          if (followed) return;
+          followed = true;
+          try { new Audio("audio/" + encodeURIComponent(id) + ".mp3").play().catch(() => {}); } catch (e) {}
+        };
+        word.onended = follow;
+        setTimeout(follow, 1200);
+        word.play().catch(() => follow());
+      } catch (e) {}
+    },
     // Quiet autoplay for a new learn card: if the browser blocks it, the
     // learner just taps Tinglang.
     autoplayAudio(id) {
@@ -387,12 +403,13 @@
     else if (pendingError) mod.ccall("sp_set_scorer_error", null, ["string"], [pendingError]);
     else if (pendingProgress) mod.ccall("sp_set_scorer_progress", null, ["string"], [pendingProgress]);
     try {
-      const [tsv, deck] = await Promise.all([
+      const [tsv, decksTsv, deck] = await Promise.all([
         fetch("phrases.tsv").then((r) => { if (!r.ok) throw new Error("phrases.tsv"); return r.text(); }),
+        fetch("decks.tsv").then((r) => { if (!r.ok) throw new Error("decks.tsv"); return r.text(); }),
         fetch("phrases.json").then((r) => r.json()),
       ]);
-      for (const p of deck.phrases) targets.set(p.id, p.target);
-      mod.ccall("sp_set_deck", null, ["string"], [tsv]);
+      for (const d of deck.decks) for (const p of d.phrases) targets.set(p.id, p.target);
+      mod.ccall("sp_set_deck", null, ["string", "string"], [decksTsv, tsv]);
     } catch (e) {
       mod.ccall("sp_set_error", null, ["string"], ["Yuklanmadi"]);
     }

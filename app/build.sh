@@ -11,7 +11,7 @@ source "$root/emsdk/emsdk_env.sh" >/dev/null 2>&1
 rm -rf dist
 mkdir -p dist
 
-.venv/bin/python tools/make_targets.py content/phrases.json dist/phrases.json dist/phrases.tsv
+.venv/bin/python tools/make_targets.py content/decks.json dist/phrases.json dist/phrases.tsv dist/decks.tsv
 
 em++ app/src/main.cpp \
   -O2 -std=c++20 -lembind -Iapp/third_party \

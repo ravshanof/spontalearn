@@ -19,7 +19,8 @@ tailnet `tail2c793.ts.net`). See `spontalearn-architecture`.
 ## Rebuild and redeploy
 
 ```bash
-sh app/build.sh                 # rebuilds dist/
+NEUTTS_TELEMETRY=0 .venv/bin/python tools/make_audio.py content/decks.json content/audio  # new clips only
+sh app/build.sh                 # rebuilds dist/ (targets, app, manifests)
 systemctl --user restart spontalearn.service
 ```
 
@@ -34,6 +35,8 @@ node app/test/smoke.mjs         # shell + phone viewport
 node app/test/score.mjs         # good / close / not heard verdicts
 node app/test/welcome.mjs       # first run welcome, name, mic guidance
 node app/test/autostop.mjs      # recording auto-stops on silence
+node app/test/decks.mjs         # 7-deck path, unlock, switch, persistence
+sh tools/check-content.sh       # all 100 phrases proved (audio, targets, Uzbek)
 node app/test/fallback.mjs      # no Worker -> main-thread scorer
 node app/test/learning.mjs      # session, SRS, recall, streak (fake clock)
 node app/test/profile.mjs       # profile stats, level-up, hint drop, rename

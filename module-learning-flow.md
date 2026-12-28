@@ -18,8 +18,11 @@ phrases from memory, spaces reviews over days, and steps difficulty up.
 - **Welcome (first run).** One screen explaining the daily minute, the
   microphone permission and an optional name; "Boshlaymiz" saves the name and
   goes Home. Not shown again once progress or welcome is saved.
-- **Home.** Deck name, greeting by name, current level (1–3), mastered count,
-  streak, today's line ("Bugun: N ta ibora · ~1 daqiqa" or "Bugun bajarildi ✅
+- **Home.** Deck name and the situation path (7 deck chips with mastered
+  counts; a deck unlocks when the previous one has 3 phrases mastered; tapping
+  an unlocked chip switches the deck and saves it), greeting by name, current
+  level (1–3) for the selected deck, mastered count for it plus the library
+  total, streak, today's line ("Bugun: N ta ibora · ~1 daqiqa" or "Bugun bajarildi ✅
   — ertaga davom etamiz"), the "Bugungi mashq" button, scorer loading progress
   while it downloads ("faqat bir marta yuklanadi"), and Profile. When nothing
   is due and nothing new is unlocked, "Yana mashq qilish" offers a free-practice
