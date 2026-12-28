@@ -15,12 +15,12 @@ phrases from memory, spaces reviews over days, and steps difficulty up.
 
 ## Screens
 
-- **Welcome (first run).** One screen in Bulbul's voice explaining the daily
-  minute, the microphone permission and an optional name; "Boshlaymiz" saves
-  the name and opens card 1 of the first session directly (no Home stop) with
-  its audio playing: fresh install → first "Yaxshi!" is 2 taps and zero typing
-  (Boshlaymiz, then the listening card's choice), first recording is 3 taps.
-  Not shown again once progress or welcome is saved.
+- **Onboarding (first run).** Welcome (Bulbul's voice, optional name) →
+  placement quiz (adaptive listening minimal pairs) → setup (intensity +
+  optional goal) → roadmap with the gated "Boshlaymiz" → first card. The
+  lessons download in the background; no lesson can start before they are
+  ready (`module-beginner-ladder` owns the flow, gate and copy). Not shown
+  again once welcome is saved.
 - **First-time hint.** Until the first spoken Good verdict a spoken card shows
   "Tinglang, keyin takrorlang"; the first spoken Good clears it for good
   (a listening-card tap does not clear it).
@@ -89,10 +89,12 @@ phrases from memory, spaces reviews over days, and steps difficulty up.
 
 ## Session
 
-- Up to five cards: due phrases first (earliest due first), then new phrases
-  at the current level or below until five. In the beginner deck new cards are
-  ordered warm-first from `content/calibration.json`, so a fresh learner's first
-  session is entirely warm and starts with the listening card.
+- Session size comes from the chosen intensity: 3 (Yengil), 5 (Odatiy,
+  default) or 8 (Jadal) cards. Due phrases come first (earliest due first),
+  then new phrases at the current level or below until the cap. In the
+  beginner deck new cards are ordered warm-first from
+  `content/calibration.json`, so a fresh learner's first session is entirely
+  warm and starts with the listening card.
 - One session is 60–90 seconds. Finishing the last card is what completes a
   session; leaving early does not count as a session.
 
@@ -132,17 +134,18 @@ through the real WASM state machine (0 violations):
 4. Recall is never shown for a phrase that never passed.
 5. A fresh learner's first card is a calibrated warm listening card from the
    beginner deck (`Birinçi qadam`), level 1; the first session is all warm.
-6. No reachable state dead-ends: on Home a primary button is enabled; on a
-   spoken card either Gapiring is enabled or the scorer shows live progress; a
-   listening card always offers its two choices and Keyingi.
+6. No reachable state dead-ends once lessons are ready: on Home a primary
+   button is enabled; on a spoken card either Gapiring is enabled or progress
+   is shown; a listening card always offers its two choices and Keyingi.
+   Before lessons are ready, no lesson starts: Home/roadmap primaries are
+   disabled and show "Darslaringiz yuklanmoqda…".
 7. A deck never re-locks: once unlocked by mastery or chosen as a goal it stays
    unlocked even if the goal changes.
 
-`app/test/onboarding.mjs` counts the taps from fresh install to the first
-"Yaxshi!" (2, no typing) and to the first recording (3), and checks the hint is
-on the first spoken chunk and gone after the first spoken Good.
-`app/test/beginner.mjs` proves the warm day-1 set, listening retry/pass, slow
-audio and the intention/goal prompts.
+`app/test/onboarding.mjs` proves the placement quiz, intensity → session size,
+roadmap, and the readiness gate; `app/test/welcome.mjs` runs the real first-run
+funnel; `app/test/beginner.mjs` proves the warm day-1 set, listening
+retry/pass, slow audio and the intention/goal prompts.
 
 ## Boundaries
 

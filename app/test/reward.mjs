@@ -21,7 +21,14 @@ try {
   if (!welcome.text.includes("Bulbulman")) throw new Error("welcome lacks mascot voice: " + welcome.text);
   if (!welcome.mood.includes("mood-idle")) throw new Error("welcome mascot mood wrong: " + welcome.mood);
 
-  await t.page.click('[data-action="welcome_done"]');
+  // Fresh learner in the beginner deck (onboarding itself is proved by
+  // app/test/onboarding.mjs); reload straight onto Home.
+  await t.page.evaluate(() => localStorage.setItem("spontalearn:progress", JSON.stringify({
+    v: 3, welcomed: true, deck: "start", intensity: "normal", levels: { start: 1 },
+  })));
+  await t.goto();
+  await t.waitScorer();
+  await t.start();
   await t.page.waitForSelector(".card.listen");
   let mood = await t.page.$eval(".mascot", (el) => el.className);
   if (!mood.includes("mood-idle")) throw new Error("card mascot mood wrong: " + mood);

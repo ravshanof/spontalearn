@@ -42,6 +42,10 @@ without scores, guilt or a server.
 
 ## Welcome and habit design
 
+- Onboarding is in Bulbul's voice: welcome, a short listening quiz that sets
+  her level, an intensity choice (Yengil 3 / Odatiy 5 / Jadal 8 cards) and her
+  goal, then the roadmap path with the lessons downloading during it — see
+  `module-beginner-ladder`.
 - Welcome is in Bulbul's voice and sets expectations for the first minute.
 - After a session the summary collects a one-tap implementation intention
   (`when`: Bolam uxlaganda / Ertalab / Kechqurun) and an optional goal deck

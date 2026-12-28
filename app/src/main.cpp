@@ -36,13 +36,15 @@ constexpr double kSilenceCompleteness = 0.15;
 constexpr double kShortSeconds = 0.25;
 
 // Session and spacing from module-learning-flow.md.
-constexpr int kSessionSize = 5;
+constexpr int kSessionNormal = 5;
+constexpr int kQuizStrongCorrect = 4;   // out of up to 6 listening items -> skip the beginner deck
+constexpr int kQuizStopMisses = 2;
 constexpr int kUnlockMastered = 3;
 constexpr int kIntervals[4] = {1, 3, 7, 14};   // days after stage 1..4
 constexpr int kMaxStage = 4;
 
 enum class Kind { None, NotHeard, Good, Close };
-enum class Screen { Welcome, Home, Card, Summary, Profile };
+enum class Screen { Welcome, Quiz, Setup, Roadmap, Home, Card, Summary, Profile };
 
 struct Phrase {
   std::string id;
@@ -86,6 +88,12 @@ bool welcomed_ = false;
 bool hint_done_ = false;
 bool muted_ = false;
 bool confirm_reset_ = false;   // Profile: "Progressni tozalash" waits for a yes
+std::string intensity_ = "normal";   // light (3) / normal (5) / intense (8) cards per session
+std::string placement_ = "beginner"; // placement quiz result: beginner / goal
+std::vector<int> quiz_items_;        // listening phrases used by the placement quiz
+int quiz_i_ = 0;
+int quiz_correct_ = 0;
+int quiz_misses_ = 0;
 std::string when_;        // implementation intention key: baby / morning / evening
 std::string goal_;        // latest deck she chose as what she wants to say first
 std::vector<std::string> goals_;   // every goal deck ever chosen (never re-locks)
@@ -194,6 +202,36 @@ std::vector<std::string> split_pair(const std::string& pair) {
     start = bar + 1;
   }
   return out;
+}
+
+int session_size() {
+  if (intensity_ == "light") return 3;
+  if (intensity_ == "intense") return 8;
+  return kSessionNormal;
+}
+
+std::string intensity_label(const std::string& key) {
+  if (key == "light") return "Yengil: 3 karta";
+  if (key == "intense") return "Jadal: 8 karta";
+  return "Odatiy: 5 karta";
+}
+
+std::string intensity_plain(const std::string& key) {
+  if (key == "light") return "Yengil (kuniga 1–3 karta)";
+  if (key == "intense") return "Jadal (8 karta)";
+  return "Odatiy (5 karta)";
+}
+
+const char* deck_cando(const std::string& id) {
+  if (id == "start") return "Salomlashish va oddiy soʼzlar: Hi, Please, Thank you";
+  if (id == "clinic") return "Shifokorga aytish: “My baby has a fever.”";
+  if (id == "pharmacy") return "Dorixonada dori soʼrash va savol berish";
+  if (id == "shop") return "Doʼkonda narx, toʼlov va paket";
+  if (id == "school") return "Maktabda birinchi kun va oʼqituvçi bilan";
+  if (id == "playground") return "Maydonçada oʼyin, navbat va ehtiyot";
+  if (id == "transport") return "Transportda bekat, çipta va yoʼl soʼrash";
+  if (id == "neighbours") return "Qoʼşnilar bilan tanishish va yordam soʼrash";
+  return "";
 }
 
 std::string when_label(const std::string& key) {
@@ -324,6 +362,10 @@ void load_state() {
   welcomed_ = false;
   hint_done_ = false;
   muted_ = false;
+  intensity_ = "normal";
+  placement_ = "beginner";
+  quiz_items_.clear();
+  quiz_i_ = quiz_correct_ = quiz_misses_ = 0;
   when_.clear();
   goal_.clear();
   goals_.clear();
@@ -374,6 +416,12 @@ void load_state() {
     total_good_ = j.value("good_total", 0);
     total_closes_ = j.value("close_total", 0);
     when_ = j.value("when", "");
+    {
+      std::string in = j.value("intensity", "normal");
+      if (in == "light" || in == "normal" || in == "intense") intensity_ = in;
+      std::string pl = j.value("placement", "beginner");
+      if (pl == "beginner" || pl == "goal") placement_ = pl;
+    }
     goal_ = j.value("goal", "");
     if (j.contains("goals") && j["goals"].is_array()) {
       for (const auto& g : j["goals"])
@@ -471,6 +519,8 @@ void save_state() {
   j["good_total"] = total_good_;
   j["close_total"] = total_closes_;
   j["when"] = when_;
+  j["intensity"] = intensity_;
+  j["placement"] = placement_;
   j["goal"] = goal_;
   j["goals"] = goals_;
   json ps = json::object();
@@ -526,8 +576,9 @@ void build_session() {
   std::vector<int> due;
   for (int i : cur())
     if (prog_[i].stage >= 1 && prog_[i].due <= today) due.push_back(i);
+  const int cap = session_size();
   for (int i : due) {
-    if (static_cast<int>(queue_.size()) >= kSessionSize) break;
+    if (static_cast<int>(queue_.size()) >= cap) break;
     queue_.push_back(i);
   }
   if (deck_idx_ == 0) {
@@ -535,13 +586,13 @@ void build_session() {
     // first session of a fresh learner is all warm, starting with a listening card.
     for (int pass = 1; pass >= 0; pass--)
       for (int i : cur()) {
-        if (static_cast<int>(queue_.size()) >= kSessionSize) break;
+        if (static_cast<int>(queue_.size()) >= cap) break;
         if (prog_[i].stage == 0 && phrases_[i].level <= deck_level_ && phrases_[i].warm == pass)
           queue_.push_back(i);
       }
   } else {
     for (int i : cur()) {
-      if (static_cast<int>(queue_.size()) >= kSessionSize) break;
+      if (static_cast<int>(queue_.size()) >= cap) break;
       if (prog_[i].stage == 0 && phrases_[i].level <= deck_level_) queue_.push_back(i);
     }
   }
@@ -565,8 +616,9 @@ void build_practice() {
   std::sort(pool.begin(), pool.end(), [](int a, int b) {
     return prog_[a].due < prog_[b].due;
   });
+  const int cap = session_size();
   for (int i : pool) {
-    if (static_cast<int>(queue_.size()) >= kSessionSize) break;
+    if (static_cast<int>(queue_.size()) >= cap) break;
     queue_.push_back(i);
   }
   retried_.assign(phrases_.size(), false);
@@ -635,13 +687,136 @@ void render_welcome(std::string& html) {
   html += "<h1>Spontalearn</h1>";
   html += "<p>Salom! Men Bulbulman. Har kuni bir daqiqa: 5 ta karta. Avval eshitamiz, "
           "keyin gapirasiz — shoshilmaymiz.</p>";
-  html += "<p class=\"small\">Birinchi karta — bir bosishda, yozish kerak emas.</p>";
-  html += "<p class=\"small\">Savol-javob uchun mikrofon ruxsatini soʻraymiz — "
+  html += "<p class=\"small\">Avval 6 ta qisqa savol — qaysi soʼzni eşitganingizni tanlaysiz. "
+          "Bu sizga mos darslarni tanlaydi.</p>";
+  html += "<p class=\"small\">Keyin gapirganingizda mikrofon ruxsatini soʻraymiz — "
           "„Ruxsat berish“ni bosing.</p>";
   html += "<label class=\"namerow\">Ismingiz <input class=\"nameinput\" data-field=\"name\" "
           "maxlength=\"20\" value=\"" + esc(name_) + "\" autocomplete=\"off\" "
           "placeholder=\"Oʻquvchi\"></label>";
-  html += "<button class=\"btn primary big\" data-action=\"welcome_done\">Boshlaymiz</button>";
+  html += "<button class=\"btn primary big\" data-action=\"welcome_done\">Tanishuvni boshlash</button>";
+  html += "<p class=\"small\">Darslaringiz shu paytda yuklanadi — siz esa savollarga javob berasiz.</p>";
+  html += "</section>";
+}
+
+// ---------- onboarding: placement quiz, setup, roadmap ----------
+void start_quiz() {
+  quiz_items_.clear();
+  if (!decks_.empty())
+    for (int i : decks_[0].phrases)
+      if (phrases_[i].kind == 1) quiz_items_.push_back(i);
+  quiz_i_ = 0;
+  quiz_correct_ = 0;
+  quiz_misses_ = 0;
+  screen_ = Screen::Quiz;
+  render();
+  if (quiz_i_ < static_cast<int>(quiz_items_.size()))
+    js_play_word(word_slug(phrases_[quiz_items_[quiz_i_]].en));
+}
+
+void render_quiz(std::string& html) {
+  const int total = static_cast<int>(quiz_items_.size());
+  int idx = quiz_i_ < total ? quiz_items_[quiz_i_] : quiz_items_.back();
+  const Phrase& p = phrases_[idx];
+  std::vector<std::string> pair = split_pair(p.pair);
+  std::string w1 = pair.size() > 0 ? pair[0] : p.en;
+  std::string w2 = pair.size() > 1 ? pair[1] : "";
+  html += "<header class=\"top\"><span class=\"deck\">Tanishuv</span>";
+  html += "<span class=\"dots\" aria-hidden=\"true\">";
+  for (int k = 0; k < total; k++)
+    html += std::string("<i class=\"dot") + (k < quiz_i_ ? " done" : (k == quiz_i_ ? " now" : "")) + "\"></i>";
+  html += "</span></header>";
+  html += "<section class=\"quiz-wrap\">";
+  html += "<p class=\"small\">Sizga mos darajani tanlash uchun: qaysi soʼzni eşitdingiz?</p>";
+  html += "<main class=\"card listen quiz\" data-id=\"" + esc(p.id) + "\">";
+  html += "<div class=\"choices\">";
+  for (const std::string& w : {w1, w2}) {
+    if (w.empty()) continue;
+    html += "<button class=\"choice\" data-action=\"choose:" + esc(word_slug(w)) + "\">" + esc(w) + "</button>";
+  }
+  html += "</div></main>";
+  html += mascot_svg("idle");
+  html += "<div class=\"actions\"><button class=\"btn primary\" data-action=\"quiz_play\">Tinglang</button></div>";
+  html += "<p class=\"small\">Yozish kerak emas — faqat eshitgan soʼzingizni bosing.</p>";
+  html += "</section>";
+}
+
+void render_setup(std::string& html) {
+  html += "<header class=\"top\" data-step=\"setup\"><span class=\"deck\">Sizga moslashamiz</span></header>";
+  html += "<section class=\"setup\">";
+  html += mascot_svg("idle");
+  html += "<h2 class=\"sec\">Qanday mashq qilamiz?</h2><div class=\"chips\">";
+  for (const char* k : {"light", "normal", "intense"})
+    html += std::string("<button class=\"chip") + (intensity_ == k ? " current" : "") + "\" data-action=\"intensity:" + k + "\">" + esc(intensity_plain(k)) + "</button>";
+  html += "</div>";
+  html += "<h2 class=\"sec\">Avval nima haqida gaplashmoqchisiz?</h2><div class=\"chips\">";
+  for (const auto& [id, label] : std::vector<std::pair<std::string, std::string>>{
+           {"clinic", "Shifokor bilan"}, {"shop", "Doʼkonda"}, {"neighbours", "Qoʼşnilar bilan"}}) {
+    bool exists = false;
+    for (const auto& d : decks_) if (d.id == id) exists = true;
+    if (!exists) continue;
+    html += "<button class=\"chip" + std::string(goal_ == id ? " current" : "") + "\" data-action=\"goal:" + id + "\">" + esc(label) + "</button>";
+  }
+  html += "</div>";
+  html += "<p class=\"small\">Bular keyin ham oʼzgartiriladi.</p>";
+  html += "<button class=\"btn primary big\" data-action=\"setup_done\">Davom etish</button>";
+  html += "</section>";
+}
+
+void render_roadmap(std::string& html) {
+  const bool onboarding = !welcomed_;
+  std::string start_id = decks_.empty() ? "" : decks_[0].id;
+  if (placement_ == "goal" && !goal_.empty()) start_id = goal_;
+  html += "<header class=\"top\"" + std::string(onboarding ? " data-step=\"roadmap\"" : "") + ">";
+  if (!onboarding) html += "<button class=\"back\" data-action=\"home\" aria-label=\"Orqaga\">←</button>";
+  html += "<span class=\"deck\">" + std::string(onboarding ? "Sizning yoʼlingiz" : "Yoʼl xaritasi") + "</span></header>";
+  html += "<section class=\"roadmap\">";
+  if (onboarding) {
+    html += mascot_svg("idle");
+    html += "<p class=\"lead\">" + std::string(placement_ == "goal"
+            ? "Siz eshitishni yaxshi bilasiz — tanlagan vaziyatdan boshlaymiz."
+            : "Siz asoslardan boshlaysiz — bu eng oson va toʼğri yoʼl.") + "</p>";
+  }
+  html += "<ol class=\"path-list\">";
+  for (size_t d = 0; d < decks_.size(); d++) {
+    bool unlocked = deck_unlocked(static_cast<int>(d));
+    if (onboarding) unlocked = unlocked || decks_[d].id == start_id;
+    bool current = decks_[d].id == start_id;
+    bool is_goal = !goal_.empty() && decks_[d].id == goal_;
+    std::string cls = "step";
+    if (current) cls += " current";
+    else if (is_goal) cls += " goal";
+    else if (!unlocked) cls += " locked";
+    html += "<li class=\"" + cls + "\">";
+    html += "<span class=\"step-n\">" + std::to_string(d + 1) + "</span>";
+    html += "<div class=\"step-b\"><b>" + esc(decks_[d].title) + "</b>";
+    if (current) html += " <span class=\"tag\">" + std::string(onboarding ? "Siz shu yerdan boshlaysiz" : "Hozir shu yerdasiz") + "</span>";
+    else if (is_goal) html += " <span class=\"tag goal-tag\">Maqsad</span>";
+    else if (!unlocked) html += " <span class=\"tag\">🔒</span>";
+    html += "<span class=\"step-c\">" + esc(deck_cando(decks_[d].id)) + "</span></div></li>";
+  }
+  html += "</ol>";
+  if (onboarding) {
+    if (scorer_ready_) {
+      html += "<button class=\"btn primary big\" data-action=\"onboarding_start\">Boshlaymiz</button>";
+    } else {
+      html += "<button class=\"btn primary big\" data-action=\"onboarding_start\" disabled>Darslaringiz yuklanmoqda…</button>";
+      html += "<div class=\"bar\" aria-hidden=\"true\"><i style=\"width:" +
+              (scorer_progress_.empty() ? std::string("15%") : esc(scorer_progress_)) + "\"></i></div>";
+      html += "<p class=\"status\">Darslaringiz yuklanmoqda…" +
+              (scorer_progress_.empty() ? "" : " " + esc(scorer_progress_)) +
+              " <span class=\"small\">(faqat bir marta)</span></p>";
+    }
+    if (!scorer_ready_ && !scorer_error_.empty()) {
+      html += "<p class=\"status\">Darslar yuklanmadi — qayta urinib koʼring</p>";
+      html += "<button class=\"btn\" data-action=\"retry_scorer\">Qayta urinish</button>";
+      if (debug_) html += "<p class=\"status\">" + esc(scorer_error_) + "</p>";
+    } else if (scorer_ready_) {
+      html += "<p class=\"small\">Darslaringiz tayyor. Boshlaymiz!</p>";
+    }
+  } else {
+    html += "<button class=\"btn primary big\" data-action=\"home\">Uyga</button>";
+  }
   html += "</section>";
 }
 
@@ -649,7 +824,7 @@ void render_home(std::string& html) {
   int today = js_today();
   int due = due_count(today);
   int fresh = new_count();
-  int want = std::min(kSessionSize, due + fresh);
+  int want = std::min(session_size(), due + fresh);
   int mx = max_level();
   html += "<header class=\"top\"><span class=\"deck\">" + esc(deck_title()) +
           "</span><span class=\"streak\">🔥 " + std::to_string(streak_) + " kun</span></header>";
@@ -681,14 +856,18 @@ void render_home(std::string& html) {
   if (want > 0) {
     html += "<p class=\"due-line\">Bugun: " + std::to_string(want) + " ta ibora · " +
             std::string(want >= 3 ? "~1 daqiqa" : "~30 soniya") + "</p>";
-    html += "<button class=\"btn primary big\" data-action=\"start\">Bugungi mashq</button>";
+    html += "<button class=\"btn primary big\" data-action=\"start\"" +
+            std::string(scorer_ready_ ? "" : " disabled") + ">" +
+            std::string(scorer_ready_ ? "Bugungi mashq" : "Darslaringiz yuklanmoqda…") + "</button>";
   } else {
     html += "<p class=\"due-line calm\">Bugun bajarildi ✅ — ertaga davom etamiz</p>";
-    html += "<button class=\"btn big\" data-action=\"practice\">Yana mashq qilish</button>";
+    html += "<button class=\"btn big\" data-action=\"practice\"" +
+            std::string(scorer_ready_ ? "" : " disabled") + ">" +
+            std::string(scorer_ready_ ? "Yana mashq qilish" : "Darslaringiz yuklanmoqda…") + "</button>";
   }
   html += "<p class=\"floor\">Kamida bitta karta — boʼldi. Oʼzingizni majburlashingiz shart emas.</p>";
   if (!when_.empty())
-    html += "<p class=\"plan\">Reja: " + esc(when_label(when_)) + " — bitta karta.</p>";
+    html += "<p class=\"plan\">Reja: " + esc(when_label(when_)) + " — " + esc(intensity_label(intensity_)) + ".</p>";
   // "Bugun siz ayta olasiz": what she can already say out loud, in her own deck.
   {
     std::vector<int> can;
@@ -708,15 +887,16 @@ void render_home(std::string& html) {
     html += "<p class=\"small\">Maqsad: " + esc(deck_title()) + "</p>";
   if (!scorer_ready_) {
     if (!scorer_error_.empty()) {
-      html += "<p class=\"status\">Tekshiruv yuklanmadi — qayta urinib koʼring</p>";
+      html += "<p class=\"status\">Darslar yuklanmadi — qayta urinib koʼring</p>";
       html += "<button class=\"btn\" data-action=\"retry_scorer\">Qayta urinish</button>";
       if (debug_) html += "<p class=\"status\">" + esc(scorer_error_) + "</p>";
     } else {
-      html += "<p class=\"status\">Tekshiruv yuklanmoqda…";
+      html += "<p class=\"status\">Darslaringiz yuklanmoqda…";
       if (!scorer_progress_.empty()) html += " " + esc(scorer_progress_);
       html += " <span class=\"small\">(faqat bir marta yuklanadi)</span></p>";
     }
   }
+  html += "<button class=\"btn ghost\" data-action=\"roadmap\">Yoʼl xaritasi</button>";
   html += "<button class=\"btn ghost\" data-action=\"profile\">Profil</button>";
   html += "</section>";
 }
@@ -876,7 +1056,7 @@ void render_card(std::string& html) {
   } else if (recording_) {
     verdict = "";   // rendered below as a live listening indicator
   } else if (scoring_) {
-    verdict = "Tekshirilmoqda…";
+    verdict = "Tinglayapman…";
   } else if (kind_ == Kind::Good) {
     verdict = praise();
   } else if (kind_ == Kind::NotHeard) {
@@ -923,11 +1103,11 @@ void render_card(std::string& html) {
 
   if (!scorer_ready_) {
     if (!scorer_error_.empty()) {
-      html += "<p class=\"status\">Tekshiruv yuklanmadi — qayta urinib koʼring</p>";
+      html += "<p class=\"status\">Darslar yuklanmadi — qayta urinib koʼring</p>";
       html += "<button class=\"btn\" data-action=\"retry_scorer\">Qayta urinish</button>";
       if (debug_) html += "<p class=\"status\">" + esc(scorer_error_) + "</p>";
     } else {
-      html += "<p class=\"status\">Tekshiruv tayyorlanmoqda…";
+      html += "<p class=\"status\">Darslaringiz yuklanmoqda…";
       if (!scorer_progress_.empty()) html += " " + esc(scorer_progress_);
       html += "</p>";
     }
@@ -1018,6 +1198,12 @@ void render() {
     html = "<p class=\"status\">" + esc(flash_.empty() ? "Yuklanmoqda…" : flash_) + "</p>";
   } else if (screen_ == Screen::Welcome) {
     render_welcome(html);
+  } else if (screen_ == Screen::Quiz) {
+    render_quiz(html);
+  } else if (screen_ == Screen::Setup) {
+    render_setup(html);
+  } else if (screen_ == Screen::Roadmap) {
+    render_roadmap(html);
   } else if (screen_ == Screen::Home) {
     render_home(html);
   } else if (screen_ == Screen::Card) {
@@ -1281,6 +1467,106 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
   if (phrases_.empty()) { render(); return; }
   if (a != "next") auto_armed_ = false;
   if (a != "reset_ask" && a != "reset_do" && a != "reset_cancel") confirm_reset_ = false;
+  if ((a == "start" || a == "practice" || a == "onboarding_start") && !scorer_ready_) {
+    render();
+    return;   // never start a lesson before the lessons are downloaded
+  }
+
+  if (screen_ == Screen::Quiz) {
+    if (a == "quiz_play" || a == "play") {
+      if (quiz_i_ < static_cast<int>(quiz_items_.size()))
+        js_play_word(word_slug(phrases_[quiz_items_[quiz_i_]].en));
+      return;
+    }
+    if (a.rfind("choose:", 0) == 0 && quiz_i_ < static_cast<int>(quiz_items_.size())) {
+      int idx = quiz_items_[quiz_i_];
+      bool right = a.substr(7) == word_slug(phrases_[idx].en);
+      if (right) quiz_correct_++; else quiz_misses_++;
+      quiz_i_++;
+      if (quiz_misses_ >= kQuizStopMisses || quiz_i_ >= static_cast<int>(quiz_items_.size())) {
+        placement_ = quiz_correct_ >= kQuizStrongCorrect ? "goal" : "beginner";
+        if (intensity_.empty()) intensity_ = "normal";
+        screen_ = Screen::Setup;
+        save_state();
+        render();
+      } else {
+        render();
+        js_play_word(word_slug(phrases_[quiz_items_[quiz_i_]].en));
+      }
+      return;
+    }
+    render();
+    return;
+  }
+  if (screen_ == Screen::Setup) {
+    if (a.rfind("intensity:", 0) == 0) {
+      std::string k = a.substr(10);
+      if (k == "light" || k == "normal" || k == "intense") intensity_ = k;
+      save_state();
+      render();
+      return;
+    }
+    if (a.rfind("goal:", 0) == 0) {
+      std::string id = a.substr(5);
+      for (const auto& d : decks_) if (d.id == id) goal_ = id;
+      save_state();
+      render();
+      return;
+    }
+    if (a == "setup_done") {
+      screen_ = Screen::Roadmap;
+      save_state();
+      render();
+      return;
+    }
+    if (a == "retry_scorer") {
+      scorer_error_.clear();
+      scorer_progress_.clear();
+      val sp = val::global("spontalearn");
+      if (!sp.isUndefined()) sp.call<void>("retryScorer");
+      render();
+      return;
+    }
+    render();
+    return;
+  }
+  if (screen_ == Screen::Roadmap) {
+    if (a == "onboarding_start") {
+      welcomed_ = true;
+      std::string start_id = decks_.empty() ? "" : decks_[0].id;
+      if (placement_ == "goal") {
+        if (goal_.empty() && decks_.size() > 1) goal_ = decks_[1].id;
+        if (!goal_.empty()) {
+          start_id = goal_;
+          if (std::find(goals_.begin(), goals_.end(), goal_) == goals_.end()) goals_.push_back(goal_);
+        }
+      }
+      for (size_t d = 0; d < decks_.size(); d++)
+        if (decks_[d].id == start_id) set_current_deck(static_cast<int>(d));
+      build_session();
+      if (!queue_.empty()) screen_ = Screen::Card;
+      else { screen_ = Screen::Home; queue_.clear(); reset_card_ui(); }
+      save_state();
+      if (screen_ == Screen::Card) maybe_autoplay_current();
+      render();
+      return;
+    }
+    if (a == "retry_scorer") {
+      scorer_error_.clear();
+      scorer_progress_.clear();
+      val sp = val::global("spontalearn");
+      if (!sp.isUndefined()) sp.call<void>("retryScorer");
+      render();
+      return;
+    }
+    if (a == "home") {
+      screen_ = Screen::Home;
+      render();
+      return;
+    }
+    render();
+    return;
+  }
 
   if (a.rfind("deck:", 0) == 0) {
     std::string id = a.substr(5);
@@ -1312,12 +1598,13 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
     return;
   }
   if (a == "welcome_done") {
-    welcomed_ = true;
-    build_session();
-    if (!queue_.empty()) { screen_ = Screen::Card; }
-    else { screen_ = Screen::Home; queue_.clear(); reset_card_ui(); }
-    save_state();
-    if (screen_ == Screen::Card) maybe_autoplay_current();
+    start_quiz();
+    return;
+  }
+  if (a == "roadmap") {
+    screen_ = Screen::Roadmap;
+    queue_.clear();
+    reset_card_ui();
     render();
     return;
   }
@@ -1378,6 +1665,8 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
     when_.clear();
     goal_.clear();
     goals_.clear();
+    intensity_ = "normal";
+    placement_ = "beginner";
     session_learned_.clear();
     confirm_reset_ = false;
     screen_ = Screen::Home;
@@ -1507,13 +1796,13 @@ EMSCRIPTEN_KEEPALIVE void sp_on_result(const char* result_json, double seconds) 
   try {
     json result = json::parse(last_raw_.empty() ? "{}" : last_raw_);
     if (result.contains("error")) {
-      flash_ = "Tekshirib boʼlmadi — yana bir bor";
+      flash_ = "Eşitib boʼlmadi — yana bir bor";
       render();
       return;
     }
     judge(result, seconds);
   } catch (...) {
-    flash_ = "Tekshirib boʼlmadi — yana bir bor";
+    flash_ = "Eşitib boʼlmadi — yana bir bor";
     render();
     return;
   }

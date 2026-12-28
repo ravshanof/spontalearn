@@ -32,10 +32,17 @@ await t.page.evaluateOnNewDocument(() => {
 const URL_ = t.base + "?debug=1";
 await t.page.goto(URL_, { waitUntil: "networkidle0" });
 await t.page.waitForSelector(".welcome");
+// The worker is stubbed in this test: declare the lessons ready once.
+await t.page.evaluate(() => window.__sp_ccall("sp_set_scorer_ready", null, ["number"], [1]));
 
 // Injected verdicts go through the real WASM state machine, synchronously
 // inside one evaluate to keep 1000 histories fast.
-await t.page.evaluate(() => {
+const quizOrder = decks[0].phrases.filter((p) => p.kind === "listen").map((p) => ({
+  id: p.id,
+  wrong: p.pair.map((w) => w.toLowerCase().replace(/[^a-z0-9]/g, "")).find((w) => w !== p.en.toLowerCase().replace(/[^a-z0-9]/g, "")),
+}));
+await t.page.evaluate((quizOrder) => {
+  window.__quizOrder = quizOrder;
   window.__cur = {
     action(a) { window.__sp_ccall("sp_action", null, ["string"], [a]); },
     verdict(kind) {
@@ -55,6 +62,16 @@ await t.page.evaluate(() => {
     reset() {
       localStorage.clear();
       window.__sp_ccall("sp_set_deck", null, ["string", "string"], window.__cur.tsvs);
+      // Walk the real onboarding: welcome -> quiz (two deliberate misses ->
+      // beginner placement) -> setup (defaults) -> roadmap -> start.
+      window.__cur.action("welcome_done");
+      for (let k = 0; k < 2; k++) {
+        const id = document.querySelector(".quiz").dataset.id;
+        const item = window.__quizOrder.find((x) => x.id === id);
+        window.__cur.action("choose:" + item.wrong);
+      }
+      window.__cur.action("setup_done");
+      window.__cur.action("onboarding_start");
     },
     state() {
       let ls = null;
@@ -80,7 +97,7 @@ await t.page.evaluate(() => {
       };
     },
   };
-});
+}, quizOrder);
 
 function unlockedDecks(ls) {
   const list = decks.map((d) => d.id);
@@ -116,11 +133,10 @@ let checks = 0;
 for (let run = 0; run < RUNS; run++) {
   // Fresh learner: clear storage and re-load the deck through the real entry point.
   await t.page.evaluate(async () => { await window.__cur.loadTsvs(); window.__setDayOffset(0); window.__cur.reset(); });
-  await t.page.evaluate(() => window.__cur.action("welcome_done"));
   // Invariant 5: the first card is a calibrated warm listening card from the
   // beginner deck (level 1, no scorer needed for the first win).
   let st = await t.page.evaluate(() => window.__cur.state());
-  if (st.screen !== "card") { fail(run, "welcome_done did not open card 1", st.screen); continue; }
+  if (st.screen !== "card") { fail(run, "onboarding did not open card 1", st.screen); continue; }
   const firstCard = byId[st.id];
   if (!firstCard || firstCard.deck !== "start") fail(run, "first card not from the beginner deck", st.id);
   else {

@@ -195,6 +195,25 @@ body {
 .ask p { margin: 0; font-weight: 700; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* onboarding: quiz, setup, roadmap, loading bar */
+.quiz-wrap, .setup, .roadmap { display: flex; flex-direction: column; gap: 12px; }
+.lead { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 999px; min-width: 12%; transition: width .3s ease; }
+.path-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.step { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--card); box-shadow: var(--shadow); }
+.step.current { border-color: var(--accent); border-width: 2px; }
+.step.goal { border-style: dashed; border-color: var(--accent); }
+.step.locked { opacity: .55; box-shadow: none; }
+.step-n { flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--bg-soft); color: var(--muted); font-weight: 800; display: inline-flex; align-items: center; justify-content: center; font-size: .85rem; }
+.step.current .step-n { background: var(--accent); color: var(--accent-fg); }
+.step-b { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.step-b b { font-size: 1rem; }
+.step-c { color: var(--muted); font-size: .88rem; }
+.tag { font-size: .72rem; font-weight: 800; letter-spacing: .02em; padding: 2px 7px; border-radius: 999px; background: var(--bg-soft); color: var(--muted); vertical-align: middle; }
+.step.current .tag { background: var(--accent); color: var(--accent-fg); }
+.goal-tag { color: var(--accent); border: 1px solid var(--accent); background: transparent; }
+
 /* profile */
 .greet { margin: 0; font-size: 1.25rem; font-weight: 800; }
 .profile { display: flex; flex-direction: column; gap: 14px; }

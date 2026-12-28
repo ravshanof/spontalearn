@@ -11,6 +11,63 @@ import puppeteer from "puppeteer-core";
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.join(HERE, "..", "..");
 export const DIST = path.join(ROOT, "dist");
+
+// Phrase metadata from the build (used to answer the placement quiz and to
+// look up listening pairs).
+export const PHRASES = (() => {
+  const rows = fs.readFileSync(path.join(DIST, "phrases.tsv"), "utf8").trim().split("\n").map((l) => l.split("\t"));
+  return Object.fromEntries(rows.map((c) => [c[0], { id: c[0], en: c[1], uz: c[2], level: +c[3], deck: c[4], kind: c[5], pair: c[6] ? c[6].split("|") : [], warm: +c[7] }]));
+})();
+const slug = (w) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// Click through the onboarding screens: welcome -> placement quiz -> setup ->
+// roadmap (waits for lessons ready) -> first card. `answers` picks the path:
+// "beginner" (two wrong listening answers => start from the basics) or "goal"
+// (all correct => skip the beginner deck).
+export async function walkOnboarding(page, { answers = "beginner", intensity = null, goal = null } = {}) {
+  const scr = () => page.evaluate(() => ({
+    welcome: !!document.querySelector(".welcome"),
+    quiz: !!document.querySelector(".quiz"),
+    setup: !!document.querySelector(".setup"),
+    roadmap: !!document.querySelector(".roadmap"),
+    card: !!document.querySelector(".card"),
+    home: !!document.querySelector(".home"),
+  }));
+  if ((await scr()).welcome) {
+    await page.evaluate(() => document.querySelector('[data-action="welcome_done"]').click());
+    await page.waitForSelector(".quiz", { timeout: 10000 });
+  }
+  let misses = 0;
+  for (let guard = 0; guard < 12; guard++) {
+    const s = await scr();
+    if (s.quiz) {
+      const id = await page.evaluate(() => document.querySelector(".quiz").dataset.id);
+      const info = PHRASES[id];
+      const right = slug(info.en);
+      const wrong = slug(info.pair.find((w) => slug(w) !== right));
+      const wantWrong = answers === "beginner" && misses < 2;
+      if (wantWrong) misses++;
+      await page.evaluate((a) => window.__sp_ccall("sp_action", null, ["string"], [a]), "choose:" + (wantWrong ? wrong : right));
+      await new Promise((r) => setTimeout(r, 60));
+    } else if (s.setup) {
+      if (intensity) await page.evaluate((a) => window.__sp_ccall("sp_action", null, ["string"], [a]), "intensity:" + intensity);
+      if (goal) await page.evaluate((a) => window.__sp_ccall("sp_action", null, ["string"], [a]), "goal:" + goal);
+      await page.evaluate(() => window.__sp_ccall("sp_action", null, ["string"], ["setup_done"]));
+      await page.waitForSelector(".roadmap", { timeout: 5000 });
+    } else if (s.roadmap) {
+      await page.waitForFunction(() => {
+        const b = document.querySelector('[data-action="onboarding_start"]');
+        return b && !b.disabled;
+      }, { timeout: 240000 });
+      await page.evaluate(() => document.querySelector('[data-action="onboarding_start"]').click());
+      await page.waitForFunction(() => document.querySelector(".card") !== null || document.querySelector(".home") !== null, { timeout: 10000 });
+      return;
+    } else {
+      return;
+    }
+  }
+  throw new Error("walkOnboarding did not finish");
+}
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".mp3": "audio/mpeg", ".tsv": "text/plain", ".txt": "text/plain", ".wav": "audio/wav" };
 
 export function wavBase64(mp3Name) {
@@ -111,7 +168,7 @@ export async function setup({ fixtures = {}, url = null, startDeck = null } = {}
   });
 
   const pageState = () => page.evaluate(() => ({
-    screen: document.querySelector(".welcome") ? "welcome" : document.querySelector(".home") ? "home" : document.querySelector(".summary") ? "summary" : document.querySelector(".profile") ? "profile" : document.querySelector(".card") ? "card" : "loading",
+    screen: document.querySelector(".welcome") ? "welcome" : document.querySelector(".quiz") ? "quiz" : document.querySelector(".setup") ? "setup" : document.querySelector(".roadmap") ? "roadmap" : document.querySelector(".home") ? "home" : document.querySelector(".summary") ? "summary" : document.querySelector(".profile") ? "profile" : document.querySelector(".card") ? "card" : "loading",
     text: document.getElementById("app").innerText,
     verdict: document.querySelector(".verdict")?.textContent.trim() || "",
     detail: document.querySelector(".detail")?.textContent.trim() || "",
@@ -127,17 +184,13 @@ export async function setup({ fixtures = {}, url = null, startDeck = null } = {}
 
   async function goto(url = base, { skipWelcome = true } = {}) {
     await page.goto(url, { waitUntil: "networkidle0" });
-    await page.waitForFunction(() => document.querySelector(".home") !== null || document.querySelector(".card") !== null || document.querySelector(".welcome") !== null, { timeout: 20000 });
+    await page.waitForFunction(() => [".home", ".card", ".welcome", ".summary", ".roadmap", ".setup", ".quiz", ".profile"].some((sel) => document.querySelector(sel) !== null), { timeout: 20000 });
     if (skipWelcome) {
       const hasWelcome = await page.evaluate(() => !!document.querySelector(".welcome"));
-      if (hasWelcome) {
-        await page.click('[data-action="welcome_done"]');
-        // First run now lands straight on card 1; tests that want Home go back.
-        await page.waitForFunction(() => document.querySelector(".home") !== null || document.querySelector(".card") !== null, { timeout: 10000 });
-        if (await page.evaluate(() => !!document.querySelector(".card"))) {
-          await page.click('[data-action="home"]');
-          await page.waitForSelector(".home", { timeout: 10000 });
-        }
+      if (hasWelcome) await walkOnboarding(page);
+      if (await page.evaluate(() => !!document.querySelector(".card"))) {
+        await page.click('[data-action="home"]');
+        await page.waitForSelector(".home", { timeout: 10000 });
       }
     }
   }

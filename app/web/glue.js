@@ -35,12 +35,16 @@
     });
   }
 
+  // The learner only ever sees "Darslaringiz yuklanmoqda…" plus a percent:
+  // whatever the worker is fetching internally stays out of the UI.
   function reportProgress(text) {
-    pendingProgress = text;
+    const m = /(\d{1,3})\s*%/.exec(String(text || ""));
+    const friendly = m ? m[1] + "%" : "";
+    pendingProgress = friendly;
     const now = Date.now();
     if (mod && now - progressAt > 150) {
       progressAt = now;
-      mod.ccall("sp_set_scorer_progress", null, ["string"], [text]);
+      mod.ccall("sp_set_scorer_progress", null, ["string"], [friendly]);
     }
   }
 
@@ -102,7 +106,7 @@
       } else if (m.type === "result") {
         if (mod) mod.ccall("sp_on_result", null, ["string", "number"], [m.result, m.seconds]);
       } else if (m.type === "error") {
-        if (mod) mod.ccall("sp_set_error", null, ["string"], ["Tekshirib boʼlmadi — yana bir bor"]);
+        if (mod) mod.ccall("sp_set_error", null, ["string"], ["Eşitib boʼlmadi — yana bir bor"]);
       } else if (m.type === "fatal") {
         failAndFallback(m.message);
       }
@@ -409,7 +413,7 @@
     score(id) {
       const target = targets.get(id);
       if (!target || !lastSamples) {
-        if (mod) mod.ccall("sp_set_error", null, ["string"], ["Tekshirib boʼlmadi — yana bir bor"]);
+        if (mod) mod.ccall("sp_set_error", null, ["string"], ["Eşitib boʼlmadi — yana bir bor"]);
         return;
       }
       const seconds = lastSamples.length / 16000;
@@ -430,11 +434,11 @@
           mod.ccall("sp_on_result", null, ["string", "number"], [JSON.stringify(result), seconds]);
         } catch (e) {
           console.error(e);
-          if (mod) mod.ccall("sp_set_error", null, ["string"], ["Tekshirib boʼlmadi — yana bir bor"]);
+          if (mod) mod.ccall("sp_set_error", null, ["string"], ["Eşitib boʼlmadi — yana bir bor"]);
         }
         return;
       }
-      if (mod) mod.ccall("sp_set_error", null, ["string"], ["Tekshirib boʼlmadi — yana bir bor"]);
+      if (mod) mod.ccall("sp_set_error", null, ["string"], ["Eşitib boʼlmadi — yana bir bor"]);
     },
     retryScorer() {
       fallbackTried = false;
@@ -476,11 +480,11 @@
         navigator.serviceWorker.getRegistration().then((reg) => { if (reg) reg.update().catch(() => {}); }).catch(() => {});
       }
     };
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
-        reg.update().catch(() => {});
-      }).catch(() => {});
-    });
+    // Register right away (not on load) so the offline warm-up of the lesson
+    // audio starts while she is still on the welcome/quiz screens.
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+      reg.update().catch(() => {});
+    }).catch(() => {});
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") checkForUpdate();
     });

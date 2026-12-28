@@ -51,7 +51,15 @@ async function warmUp() {
     const res = await cache.match("cache-manifest.json");
     if (!res) return;
     const files = await res.json();
-    for (const file of files) {
+    // Lesson phrases first (audio/<id>.mp3), then slow/word clips, then the rest,
+    // so the first cards are ready before the library finishes warming.
+    const rank = (f) => {
+      if (/^audio\/[^/]+\.mp3$/.test(f)) return 0;
+      if (/^audio\/(word|slow)\//.test(f)) return 1;
+      return 2;
+    };
+    const ordered = files.slice().sort((a, b) => rank(a) - rank(b));
+    for (const file of ordered) {
       if (CORE.includes(file)) continue;
       if (await cache.match(file, { ignoreSearch: true })) continue;
       try { await putFile(cache, file); } catch (e) {}

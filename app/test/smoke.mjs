@@ -5,10 +5,14 @@ const t = await setup({ startDeck: "clinic" });
 try {
   await t.goto();
   const home = await t.pageState();
-  for (const s of ["Klinikada", "Salom, Oʻquvchi!", "Daraja 1", "Oʼzlashtirildi: 0 / 10", "Bugun: 4 ta ibora", "~1 daqiqa", "Bugungi mashq", "Profil", "Tekshiruv yuklanmoqda…", "faqat bir marta"]) {
+  for (const s of ["Klinikada", "Salom, Oʻquvchi!", "Daraja 1", "Oʼzlashtirildi: 0 / 10", "Bugun: 4 ta ibora", "~1 daqiqa", "Darslaringiz yuklanmoqda…", "faqat bir marta", "Yoʼl xaritasi", "Profil"]) {
     if (!home.text.includes(s)) throw new Error("home missing " + JSON.stringify(s) + ": " + home.text);
   }
+  const gated = await t.page.evaluate(() => document.querySelector('[data-action="start"]').disabled);
+  if (!gated) throw new Error("start must be disabled while lessons are loading");
   await t.waitScorer();
+  const ready = await t.page.evaluate(() => !document.querySelector('[data-action="start"]').disabled && document.querySelector('[data-action="start"]').textContent.includes("Bugungi mashq"));
+  if (!ready) throw new Error("start did not enable with Bugungi mashq once ready");
   await t.start();
   let s = await t.pageState();
   if (s.en !== "Good morning." || s.uz !== "Xayrli tong." || s.counter !== "1 / 4") throw new Error("card 1 wrong: " + JSON.stringify(s));

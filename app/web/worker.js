@@ -28,7 +28,7 @@ async function fetchCached(url, label) {
     const hit = await cache.match(abs);
     if (hit) {
       const buf = new Uint8Array(await hit.arrayBuffer());
-      progress(label + " (kesh)");
+      progress("");
       return buf;
     }
   } catch (e) {
@@ -71,12 +71,12 @@ async function fetchCached(url, label) {
 }
 
 async function init() {
-  progress("yuklanmoqda");
-  const wasmBytes = await fetchCached("pronunciada/pronunciada-wasm-main.wasm", "tekshiruv");
-  const model = await fetchCached("pronunciada/models/model.onnx", "model");
-  const bundle = await fetchCached("pronunciada/models/pronunciada-en.bin", "til fayli");
+  progress("");
+  const wasmBytes = await fetchCached("pronunciada/pronunciada-wasm-main.wasm", "darslar");
+  const model = await fetchCached("pronunciada/models/model.onnx", "darslar");
+  const bundle = await fetchCached("pronunciada/models/pronunciada-en.bin", "darslar");
 
-  progress("ishga tushmoqda");
+  progress("");
   await new Promise((resolve, reject) => {
     self.Module = {
       wasmBinary: wasmBytes,
@@ -88,7 +88,7 @@ async function init() {
     importScripts("pronunciada/pronunciada-wasm-main.js");
   });
 
-  progress("tayyorlanmoqda");
+  progress("");
   scorer = createPronunciationScorer(self.Module, model, bundle);
   threads = 1;
   postMessage({ type: "ready", threads });

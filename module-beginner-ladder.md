@@ -61,34 +61,68 @@ daily floor so a busy day still counts.
   C++ sorts the beginner deck's new cards warm-first. Hence a fresh learner's
   first session is all warm, starting with the listening card `lp-ship-sheep`.
 
-## Welcome, intention and the daily floor
+## Onboarding (welcome → placement quiz → setup → roadmap → gated start)
 
-- Welcome stays in Bulbul's voice and now says what the first minute looks
-  like ("Avval eshitamiz, keyin gapirasiz — shoshilmaymiz. Birinchi karta — bir
-  bosishda, yozish kerak emas."). "Boshlaymiz" still opens card 1 directly:
-  fresh install → first "Yaxshi!" is 2 taps and 0 typing; first recording is 3
-  taps.
-- After a session the summary asks two optional questions (one tap each):
-  "Qachon mashq qilamiz?" (`when`: Bolam uxlaganda / Ertalab / Kechqurun —
-  an implementation intention) and "Keyingi safar nima haqida gaplashamiz?"
-  (`goal`: clinic/shop/neighbours — unlocks and switches to that deck directly).
-- Home shows `Reja: <when> — bitta karta`, a gentle floor line ("Kamida bitta
+- **Welcome** (Bulbul's voice): name, what the first minute looks like, and
+  that lessons download while she answers ("Darslaringiz shu paytda yuklanadi").
+  "Tanishuvni boshlash" opens the placement quiz.
+- **Placement quiz**: adaptive listening check built from the 6 minimal pairs
+  (easy first, ordered as authored in the beginner deck). It stops after 2
+  misses or 6 items; a tap on either word advances immediately. Score ≥ 4 of 6
+  → `placement: "goal"` (skip the beginner deck, start on the chosen goal
+  deck); otherwise `placement: "beginner"`. No microphone, no scorer, no typing.
+- **Setup**: intensity — Yengil (3 cards/session), Odatiy (5), Jadal (8) —
+  and an optional goal (Shifokor bilan / Doʼkonda / Qoʼşnilar bilan). Both are
+  saved (`intensity`, `goal`); intensity sets the real session size
+  (`session_size()` in C++) and appears on Home as `Reja: <when> — <intensity>.`
+- **Roadmap** ("Sizning yoʼlingiz"): the 8 decks as a numbered path, each with
+  one can-do line ("Shifokorga aytish: “My baby has a fever.”"), the planned
+  starting step marked "Siz shu yerdan boshlaysiz" and the goal step "Maqsad".
+  The "Boshlaymiz" button is **disabled** until the lessons are downloaded
+  (`scorer_ready_`), showing "Darslaringiz yuklanmoqda…" + progress bar; the
+  same gate is enforced in C++ (`onboarding_start`, `start`, `practice` are
+  ignored while not ready). Home's primary button is gated the same way.
+  Reachable later from Home as "Yoʼl xaritasi".
+- **Download during onboarding**: the scorer worker starts at page load and
+  the service worker registers immediately; its background warm-up caches
+  phrase audio first (`audio/<id>.mp3`), then slow/word clips, then the rest.
+  No artificial waits: if the download finishes before the quiz, the button is
+  ready at once.
+- **One vocabulary**: the learner never sees "model", "offline" or
+  "tekshiruv". Loading copy is "Darslaringiz yuklanmoqda…" (optionally + a
+  percent from glue's sanitised progress), errors are "Darslar yuklanmadi —
+  qayta urinib koʼring". Technical words survive only behind `?debug=1`.
+
+## Intention and the daily floor
+
+- After a session the summary asks two optional one-tap questions:
+  "Qachon mashq qilamiz?" (`when`: Bolam uxlaganda / Ertalab / Kechqurun — an
+  implementation intention) and "Keyingi safar nima haqida gaplashamiz?"
+  (`goal`: clinic/shop/neighbours — unlocks and switches to that deck).
+- Home shows `Reja: <when> — <intensity>.`, a gentle floor line ("Kamida bitta
   karta — boʼldi. Oʼzingizni majburlashingiz shart emas."), and after mastering
   spoken phrases a "Bugun siz ayta olasiz" list (up to 3 English + Uzbek).
 - The summary lists "Endi siz ayta olasiz" for the spoken phrases passed in
   that session. No guilt, no countdowns, no push notifications.
-- "Progressni tozalash" clears the goal decks and the plan too.
+- "Progressni tozalash" clears the goal decks, the plan, placement/intensity
+  go back to defaults.
 
 ## Proof
 
-- `app/test/onboarding.mjs`: fresh install → 2 taps → first "Yaxshi!" (no mic,
-  no typing) in well under 60 s; hint on the first spoken chunk; hint gone after
-  the first spoken Good; 3 taps to first recording.
-- `app/test/beginner.mjs`: day-1 cards all warm from the beginner deck, first
-  card is the listening warm-up; wrong choice changes no schedule; Sekin plays
-  `audio/slow/<id>.mp3`; summary prompts save `when`/`goal`; plan, floor and
-  can-say list on Home and across reload.
-- `app/test/curriculum.mjs`: first card invariant and goal/when actions across
-  random histories; `sh tools/check-content.sh`: pairs are CMUdict minimal
-  pairs, 8 decks / 113 phrases, 27 warm, slow + word clips present, every
-  spoken clip scores Good.
+- `app/test/onboarding.mjs` (manual worker, controlled readiness): lessons
+  download starts at page load; quiz stops after 2 misses (beginner placement)
+  and after 6 correct answers places at the goal deck; intensity changes the
+  real session size (3 vs 5 cards); roadmap shows 8 steps with current/goal
+  markers; start is gated in UI **and** C++ until ready, with "Darslaringiz
+  yuklanmoqda…"; no banned words on any screen (welcome, quiz, setup, roadmap,
+  card, home, profile); zero key events; roadmap reachable from Home.
+- `app/test/welcome.mjs`: fresh run through the real download → quiz → setup →
+  roadmap gate → first listening card; hint on first spoken chunk; greeting;
+  welcome not repeated; mic-denied guidance.
+- `app/test/beginner.mjs`: warm day-1 cards all from calibration, first is
+  listening, wrong choice changes no SRS, Sekin plays `audio/slow/<id>.mp3`,
+  summary prompts save `when`/`goal`, plan/floor/can-say persist reload.
+- `app/test/curriculum.mjs`: walks the real onboarding (welcome → quiz → setup
+  → roadmap → start) before every random history; first card invariant and
+  goal/when/intensity actions; `sh tools/check-content.sh`: pairs are CMUdict
+  minimal pairs, 8 decks / 113 phrases, 27 warm, slow + word clips present.

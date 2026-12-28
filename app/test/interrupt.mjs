@@ -44,7 +44,10 @@ async function snap() {
 }
 async function reload() {
   await t.page.goto(URL_, { waitUntil: "domcontentloaded" });
-  await t.page.waitForFunction(() => document.querySelector(".card") !== null || document.querySelector(".home") !== null || document.querySelector(".welcome") !== null || document.querySelector(".summary") !== null, { timeout: 15000 });
+  await t.page.waitForFunction(() => document.querySelector(".card") !== null || document.querySelector(".home") !== null || document.querySelector(".welcome") !== null || document.querySelector(".summary") !== null || document.querySelector(".roadmap") !== null || document.querySelector(".quiz") !== null, { timeout: 15000 });
+  // The Worker is stubbed in this test: declare the lessons ready after reload.
+  await t.page.evaluate(() => { if (window.__sp_ccall) window.__sp_ccall("sp_set_scorer_ready", null, ["number"], [1]); });
+  await new Promise((r) => setTimeout(r, 40));
 }
 const cc = (name, ret, types, args) => t.page.evaluate((n, r, ty, a) => window.__sp_ccall(n, r, ty, a), name, ret, types, args);
 const action = (a) => cc("sp_action", null, ["string"], [a]);
@@ -64,7 +67,7 @@ await t.page.goto(URL_, { waitUntil: "networkidle0" });
 await t.page.waitForSelector(".welcome");
 // The phrase walk runs in the clinic deck (4 level-1 cards); the beginner
 // deck's listening cards are exercised by app/test/beginner.mjs.
-await t.page.evaluate(() => localStorage.setItem("spontalearn:progress", JSON.stringify({ v: 3, welcomed: true, deck: "clinic", goal: "clinic", level: 1, levels: { clinic: 1 } })));
+await t.page.evaluate(() => localStorage.setItem("spontalearn:progress", JSON.stringify({ v: 3, welcomed: true, deck: "clinic", goal: "clinic", intensity: "normal", placement: "goal", level: 1, levels: { clinic: 1 } })));
 await reload();
 await t.page.waitForSelector(".home");
 await action("start");

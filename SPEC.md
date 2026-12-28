@@ -32,6 +32,12 @@ projects/spontalearn/
 
 ## Decisions
 
+- **Onboarding: placement quiz, intensity, roadmap, gated start.** A fresh
+  learner answers an adaptive listening quiz (6 minimal pairs → beginner vs
+  goal deck), picks an intensity (3/5/8 cards per session) and optional goal,
+  sees the 8-deck roadmap, and cannot start a lesson until the lessons are
+  downloaded; the UI calls the download "Darslaringiz yuklanmoqda…" and never
+  mentions models or offline storage. See `module-beginner-ladder`.
 - **Telegram Mini App, static hosting.** The app is a static site over HTTPS
   opened inside Telegram's webview from a bot button. Static hosting only: no
   backend, no accounts, no telemetry. Everything the learner needs is a static

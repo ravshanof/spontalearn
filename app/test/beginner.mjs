@@ -18,14 +18,19 @@ const GOOD = JSON.stringify({ prob: 0.9, completeness: 1.0, words: [{ text: "Hi"
 
 const t = await setup();
 try {
-  await t.page.evaluateOnNewDocument(() => { window.Worker = class { constructor() {} postMessage() {} terminate() {} }; });
+  await t.page.evaluateOnNewDocument(() => {
+    window.Worker = class { constructor() {} postMessage() {} terminate() {} };
+    try { if (!localStorage.getItem("spontalearn:progress")) localStorage.setItem("spontalearn:progress", JSON.stringify({ v: 3, welcomed: true, deck: "start", intensity: "normal", levels: { start: 1 } })); } catch (e) {}
+  });
   await t.page.goto(t.base + "?debug=1", { waitUntil: "networkidle0" });
-  await t.page.waitForSelector(".welcome");
+  await t.page.waitForSelector(".home");
   const action = (a) => t.page.evaluate((x) => window.__sp_ccall("sp_action", null, ["string"], [x]), a);
   const verdict = (j) => t.page.evaluate((x) => window.__sp_ccall("sp_on_result", null, ["string", "number"], [x, 1.0]), j);
   const stored = () => t.page.evaluate(() => JSON.parse(localStorage.getItem("spontalearn:progress")));
 
-  await action("welcome_done");
+  await t.page.evaluate(() => window.__sp_ccall("sp_set_scorer_ready", null, ["number"], [1]));
+  // fresh session in the beginner deck (same as a fresh learner after onboarding)
+  await action("start");
   await t.page.waitForSelector(".card");
   const today = await t.page.evaluate(() => spontalearn.today());
 
@@ -95,13 +100,13 @@ try {
   await action("home");
   await t.page.waitForSelector(".home");
   let home = await t.pageState();
-  for (const x of ["Reja: Bolam uxlaganda — bitta karta.", "Kamida bitta karta — boʼldi", "Klinikada"]) {
+  for (const x of ["Reja: Bolam uxlaganda — Odatiy: 5 karta.", "Kamida bitta karta — boʼldi", "Klinikada"]) {
     if (!home.text.includes(x)) throw new Error("home missing " + JSON.stringify(x) + ": " + home.text);
   }
   await t.page.reload({ waitUntil: "networkidle0" });
   await t.page.waitForSelector(".home");
   home = await t.pageState();
-  if (!home.text.includes("Reja: Bolam uxlaganda — bitta karta.")) throw new Error("plan not persisted: " + home.text);
+  if (!home.text.includes("Reja: Bolam uxlaganda — Odatiy: 5 karta.")) throw new Error("plan not persisted: " + home.text);
   if (!home.text.includes("Klinikada")) throw new Error("goal deck not persisted: " + home.text);
 
   // --- "Bugun siz ayta olasiz": mastered phrases of the current deck.
