@@ -458,17 +458,40 @@
   // Offline cache: a transport service worker (card 50).
   // updateViaCache none + auto-reload on controller change so a deploy shows up
   // after one or two reloads instead of being stuck behind an old cache.
+  // Also checks for a new deploy whenever the app comes back to the foreground
+  // (switching back to a backgrounded tab does not reload on a phone).
   if ("serviceWorker" in navigator) {
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (hadController) location.reload();
     });
+    const checkForUpdate = () => {
+      navigator.serviceWorker.getRegistration().then((reg) => { if (reg) reg.update().catch(() => {}); }).catch(() => {});
+      if (navigator.serviceWorker.controller) {
+        navigator.serviceWorker.getRegistration().then((reg) => { if (reg) reg.update().catch(() => {}); }).catch(() => {});
+      }
+    };
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
         reg.update().catch(() => {});
       }).catch(() => {});
     });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") checkForUpdate();
+    });
   }
+
+  // Manual hard refresh: drop the service worker and every cache, then load
+  // the page fresh from the network. The last resort that can never stay stuck.
+  window.spontalearn.forceUpdate = async function forceUpdate() {
+    try {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    } catch (e) {}
+    location.replace(location.pathname + "?fresh=" + Date.now());
+  };
 
   startWorker();
   const debug = new URLSearchParams(location.search).get("debug") === "1";
@@ -479,6 +502,7 @@
     window.__sp_ccall = (name, ret, types, args) => m.ccall(name, ret, types, args);
     mod._sp_init();
     if (debug) mod.ccall("sp_set_debug", null, ["number"], [1]);
+    mod.ccall("sp_set_version", null, ["string"], [String(window.SPONTALEARN_CACHE || "")]);
     if (scorerIsReady) markReady(Number(document.documentElement.dataset.threads || 1));
     else if (pendingError) mod.ccall("sp_set_scorer_error", null, ["string"], [pendingError]);
     else if (pendingProgress) mod.ccall("sp_set_scorer_progress", null, ["string"], [pendingProgress]);

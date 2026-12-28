@@ -81,6 +81,7 @@ int total_closes_ = 0;
 bool welcomed_ = false;
 bool hint_done_ = false;
 bool muted_ = false;
+std::string version_;      // build cache name, shown on Profile
 int combo_ = 0;            // consecutive Good verdicts in the current session   // first-time "Tinglang, keyin takrorlang" hint, gone after first Good
 bool resumed_ = false;   // an unfinished session was restored from saved state
 
@@ -643,7 +644,9 @@ void render_profile(std::string& html) {
   stat("Yaxshi javoblar", std::to_string(total_good_));
   stat("Qayta urinishlar", std::to_string(total_closes_));
   html += "</div>";
+  html += "<button class=\"btn\" data-action=\"force_update\">Yangilash (yangi versiya)</button>";
   html += "<button class=\"btn primary big\" data-action=\"home\">Uyga</button>";
+  if (!version_.empty()) html += "<p class=\"small\">Versiya: " + esc(version_) + "</p>";
   html += "</section>";
 }
 
@@ -788,7 +791,9 @@ void render_summary(std::string& html) {
   html += "<p class=\"progress-line\">Oʼzlashtirildi: " + std::to_string(mastered_total()) +
           " / " + std::to_string(cur().size()) + " · Daraja " + std::to_string(deck_level_) +
           "</p>";
+  html += "<button class=\"btn\" data-action=\"force_update\">Yangilash (yangi versiya)</button>";
   html += "<button class=\"btn primary big\" data-action=\"home\">Uyga</button>";
+  if (!version_.empty()) html += "<p class=\"small\">Versiya: " + esc(version_) + "</p>";
   html += "</section>";
 }
 
@@ -984,6 +989,11 @@ EMSCRIPTEN_KEEPALIVE void sp_set_scorer_error(const char* message) {
 
 // Calibration aid: ?debug=1 shows the internal probabilities and lets the
 // owner copy the raw result. Never shown to the learner in normal use.
+EMSCRIPTEN_KEEPALIVE void sp_set_version(const char* v) {
+  version_ = v ? v : "";
+  render_if_not_typing();
+}
+
 EMSCRIPTEN_KEEPALIVE void sp_set_debug(int on) {
   debug_ = on != 0;
   render();
@@ -1120,6 +1130,11 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
     reset_card_ui();
     save_state();   // leaving the session abandons it
     render();
+    return;
+  }
+  if (a == "force_update") {
+    val sp = val::global("spontalearn");
+    if (!sp.isUndefined()) sp.call<void>("forceUpdate");
     return;
   }
   if (a == "toggle_mute") {
