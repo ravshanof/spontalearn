@@ -25,9 +25,14 @@ sh app/build.sh                 # rebuilds dist/ (targets, app, manifests)
 systemctl --user restart spontalearn.service
 ```
 
-The service worker caches `cache-manifest.json` under cache name
-`spontalearn-v1`; bump that constant in `app/web/sw.js` when cached assets
-change incompatibly.
+Cache layout (fast deploys on phones): the service worker installs only the
+~250 KB shell + sound cues into `spontalearn-shell-<build>`, then warms the
+rest of `cache-manifest.json` in the background; the 78 MB Pronunciada files
+live in a shared `spontalearn-model-v1` cache that survives app deploys. A new
+build gets a new shell cache name (hash in `dist/version.js`), so a reload
+activates it in about a second; Profile shows the running `Versiya` and has a
+"Yangilash (yangi versiya)" button that unregisters the worker and clears all
+caches as a last resort.
 
 ## Checks
 

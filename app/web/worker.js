@@ -7,7 +7,9 @@
 "use strict";
 
 importScripts("version.js");
-const CACHE = self.SPONTALEARN_CACHE;
+// The big Pronunciada files live in a shared cache that survives app deploys,
+// so a new build never re-downloads 78 MB.
+const CACHE = self.SPONTALEARN_MODEL_CACHE || "spontalearn-model-v1";
 
 let scorer = null;
 let threads = 1;

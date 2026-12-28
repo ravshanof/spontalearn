@@ -20,6 +20,25 @@ export function wavBase64(mp3Name) {
   return fs.readFileSync(wav).toString("base64");
 }
 
+// Number of entries across every Spontalearn cache (shell + model).
+export async function cachedCount(page) {
+  return page.evaluate(async () => {
+    const keys = (await caches.keys()).filter((k) => k.startsWith("spontalearn-"));
+    let n = 0;
+    for (const k of keys) n += (await (await caches.open(k)).keys()).length;
+    return n;
+  });
+}
+export async function waitAllCached(page, expected, timeoutMs = 120000) {
+  const t0 = Date.now();
+  for (;;) {
+    const n = await cachedCount(page);
+    if (n >= expected) return n;
+    if (Date.now() - t0 > timeoutMs) throw new Error(`cache warm-up incomplete: ${n} of ${expected}`);
+    await new Promise((r) => setTimeout(r, 400));
+  }
+}
+
 export async function setup({ fixtures = {}, url = null } = {}) {
   let server = null;
   let base = url;

@@ -115,7 +115,7 @@
     const abs = new URL(url, location.href).href;
     let cache = null;
     try {
-      cache = await caches.open(window.SPONTALEARN_CACHE || "spontalearn");
+      cache = await caches.open(window.SPONTALEARN_MODEL_CACHE || "spontalearn-model-v1");
       const hit = await cache.match(abs);
       if (hit) {
         const b = new Uint8Array(await hit.arrayBuffer());

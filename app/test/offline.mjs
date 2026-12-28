@@ -2,7 +2,7 @@
 // reload renders, assets come from cache, and a recording still scores.
 import fs from "node:fs";
 import path from "node:path";
-import { setup, DIST, wavBase64 } from "./harness.mjs";
+import { setup, DIST, wavBase64, cachedCount, waitAllCached } from "./harness.mjs";
 
 const t = await setup();
 try {
@@ -11,7 +11,7 @@ try {
   await t.page.evaluate(async () => { await navigator.serviceWorker.ready; return true; });
   await t.page.waitForFunction(() => navigator.serviceWorker.controller !== null, { timeout: 60000 });
   await t.waitScorer();
-  const cached = await t.page.evaluate(async () => { const keys = await caches.keys(); const name = keys.find((k) => k.startsWith("spontalearn-")); return (await (await caches.open(name)).keys()).length; });
+  const cached = await waitAllCached(t.page, manifestCount + 4);
 
   await t.page.setOfflineMode(true);
   await new Promise((r) => t.server.close(r));
@@ -28,7 +28,7 @@ try {
   const verdict = await t.sayB64(wavBase64("good-morning"), "Yaxshi!");
 
   console.log(JSON.stringify({ cached, manifestCount, offlineAssets, verdict }, null, 2));
-  if (cached !== manifestCount + 3) throw new Error(`cached ${cached}, expected ${manifestCount} + 3`);
+  if (cached !== manifestCount + 4) throw new Error(`cached ${cached}, expected ${manifestCount} + 3`);
   if (offlineAssets.audio !== 200 || offlineAssets.model !== 200) throw new Error("offline assets not served: " + JSON.stringify(offlineAssets));
   if (verdict !== "Yaxshi!") throw new Error("offline scoring failed");
   if (t.errors.length) throw new Error("page errors: " + t.errors.join("; "));

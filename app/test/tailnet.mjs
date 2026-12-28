@@ -2,7 +2,7 @@
 // offline worker, caches everything and scores a recording end-to-end.
 import fs from "node:fs";
 import path from "node:path";
-import { setup, DIST, wavBase64 } from "./harness.mjs";
+import { setup, DIST, wavBase64, waitAllCached } from "./harness.mjs";
 
 const URL_ = process.argv[2] || "https://ndar.tail2c793.ts.net:8461/";
 const t = await setup({ url: URL_ });
@@ -12,13 +12,13 @@ try {
   await t.waitScorer();
   await t.page.evaluate(async () => { await navigator.serviceWorker.ready; return true; });
   await t.page.waitForFunction(() => navigator.serviceWorker.controller !== null, { timeout: 120000 });
-  const cached = await t.page.evaluate(async () => { const keys = await caches.keys(); const name = keys.find((k) => k.startsWith("spontalearn-")); return (await (await caches.open(name)).keys()).length; });
+  const cached = await waitAllCached(t.page, manifestCount + 4);
   const info = await t.page.evaluate(() => ({ url: location.href, secure: window.isSecureContext }));
   await t.start();
   const s0 = await t.pageState();
   const verdict = await t.sayB64(wavBase64("good-morning"), "Yaxshi!");
   console.log(JSON.stringify({ ...info, cached, card: s0.en, verdict }, null, 2));
-  if (cached !== manifestCount + 3) throw new Error(`cached ${cached}, expected ${manifestCount} + 3`);
+  if (cached !== manifestCount + 4) throw new Error(`cached ${cached}, expected ${manifestCount} + 3`);
   if (verdict !== "Yaxshi!") throw new Error("verdict wrong");
   if (t.errors.length) throw new Error("page errors: " + t.errors.join("; "));
   console.log("tailnet ok");
