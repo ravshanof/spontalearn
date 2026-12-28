@@ -84,6 +84,21 @@ phrases from memory, spaces reviews over days, and steps difficulty up.
 - The deck level rises by one each time three phrases at the current level
   reach mastered, up to the highest level in the deck.
 
+## Interruption
+
+- The app is interruption-proof: an unfinished session is saved on every state
+  change (card position, queue including a queued retry, revealed verdict and
+  its pointer, practice flag, session good count) in the same local state
+  object (`session` key). Reopening the app resumes directly on that card with
+  that state; the saved verdict is shown, never applied a second time.
+- Leaving by the back arrow (or switching deck, or reaching the summary) drops
+  the saved session; a summary reload lands on Home with progress kept.
+- Mid-recording audio is not saved: a reload mid-recording resumes at the
+  start of the same card.
+- `app/test/interrupt.mjs` proves it with an exhaustive walk over every
+  position × verdict kind × retry × summary and 300 seeded random
+  action/reload fuzz runs.
+
 ## Boundaries
 
 - Every verdict comes from `module-pronunciation-check`; this module does not

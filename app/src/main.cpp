@@ -79,6 +79,7 @@ int total_sessions_ = 0;
 int total_good_ = 0;
 int total_closes_ = 0;
 bool welcomed_ = false;
+bool resumed_ = false;   // an unfinished session was restored from saved state
 
 // Session.
 Screen screen_ = Screen::Home;
@@ -105,6 +106,22 @@ Kind kind_ = Kind::None;
 std::string pointer_word_;
 std::string pointer_sound_;
 bool pointer_omitted_ = false;
+
+const char* kind_name(Kind k) {
+  switch (k) {
+    case Kind::Good: return "good";
+    case Kind::Close: return "close";
+    case Kind::NotHeard: return "notheard";
+    default: return "none";
+  }
+}
+
+Kind kind_from_name(const std::string& s) {
+  if (s == "good") return Kind::Good;
+  if (s == "close") return Kind::Close;
+  if (s == "notheard") return Kind::NotHeard;
+  return Kind::None;
+}
 
 std::string esc(const std::string& s) {
   std::string out;
@@ -227,6 +244,7 @@ void load_state() {
   total_good_ = 0;
   total_closes_ = 0;
   welcomed_ = false;
+  resumed_ = false;
   val sp = val::global("spontalearn");
   if (sp.isUndefined()) return;
   std::string saved = sp.call<std::string>("loadProgress");
@@ -247,11 +265,6 @@ void load_state() {
       return;
     }
     if (!j.is_object()) return;
-    if (j.contains("deck") && j["deck"].is_string()) {
-      std::string want = j["deck"].get<std::string>();
-      for (size_t d = 0; d < decks_.size(); d++)
-        if (decks_[d].id == want && deck_unlocked(static_cast<int>(d))) deck_idx_ = static_cast<int>(d);
-    }
     if (j.contains("levels") && j["levels"].is_object()) {
       for (const auto& [id, v] : j["levels"].items()) {
         if (!v.is_number_integer()) continue;
@@ -265,7 +278,6 @@ void load_state() {
     } else {
       levels_[0] = std::max(1, std::min(3, deck_level_));   // legacy single-deck level
     }
-    deck_level_ = levels_[deck_idx_];
     streak_ = j.value("streak", 0);
     best_streak_ = j.value("best", 0);
     last_day_ = j.value("last_day", -1);
@@ -283,6 +295,59 @@ void load_state() {
             prog_[i].due = v.value("due", 0);
             prog_[i].closes = v.value("closes", 0);
           }
+      }
+    }
+    // Deck choice comes after phrase progress is loaded: whether a deck is
+    // unlocked depends on mastered counts in the previous deck.
+    if (j.contains("deck") && j["deck"].is_string()) {
+      std::string want = j["deck"].get<std::string>();
+      for (size_t d = 0; d < decks_.size(); d++)
+        if (decks_[d].id == want && deck_unlocked(static_cast<int>(d))) deck_idx_ = static_cast<int>(d);
+    }
+    deck_level_ = levels_[deck_idx_];
+    // Restore an interrupted session: same card, same queue, same revealed
+    // verdict. The verdict is NOT applied again — only the saved state is shown.
+    if (j.contains("session") && j["session"].is_object()) {
+      const json& sj = j["session"];
+      std::vector<int> q;
+      if (sj.contains("queue") && sj["queue"].is_array()) {
+        for (const auto& id : sj["queue"]) {
+          if (!id.is_string()) continue;
+          for (size_t i = 0; i < phrases_.size(); i++)
+            if (phrases_[i].id == id.get<std::string>()) { q.push_back(static_cast<int>(i)); break; }
+        }
+      }
+      int pos = sj.value("pos", 0);
+      if (!q.empty() && pos >= 0 && pos < static_cast<int>(q.size()) &&
+          sj.value("queue_count", 0) == static_cast<int>(sj.value("queue", json::array()).size())) {
+        queue_ = q;
+        qpos_ = pos;
+        retried_.assign(phrases_.size(), false);
+        if (sj.contains("retried") && sj["retried"].is_array()) {
+          for (const auto& id : sj["retried"]) {
+            if (!id.is_string()) continue;
+            for (size_t i = 0; i < phrases_.size(); i++)
+              if (phrases_[i].id == id.get<std::string>()) retried_[i] = true;
+          }
+        }
+        revealed_ = sj.value("revealed", false);
+        kind_ = kind_from_name(sj.value("kind", "none"));
+        pointer_word_.clear();
+        pointer_sound_.clear();
+        pointer_omitted_ = false;
+        if (sj.contains("pointer") && sj["pointer"].is_object()) {
+          pointer_word_ = sj["pointer"].value("word", "");
+          pointer_sound_ = sj["pointer"].value("sound", "");
+          pointer_omitted_ = sj["pointer"].value("omitted", false);
+        }
+        session_good_ = sj.value("good", 0);
+        practice_ = sj.value("practice", false);
+        recording_ = false;
+        scoring_ = false;
+        auto_armed_ = false;
+        flash_.clear();
+        last_raw_.clear();
+        resumed_ = true;
       }
     }
   } catch (...) {
@@ -312,6 +377,25 @@ void save_state() {
   for (size_t i = 0; i < phrases_.size(); i++)
     ps[phrases_[i].id] = {{"stage", prog_[i].stage}, {"due", prog_[i].due}, {"closes", prog_[i].closes}};
   j["phrases"] = ps;
+  if (screen_ == Screen::Card && !queue_.empty() && qpos_ >= 0 &&
+      qpos_ < static_cast<int>(queue_.size())) {
+    json sj;
+    json q = json::array();
+    for (int i : queue_) q.push_back(phrases_[i].id);
+    sj["queue"] = q;
+    sj["queue_count"] = static_cast<int>(queue_.size());
+    sj["pos"] = qpos_;
+    json r = json::array();
+    for (size_t i = 0; i < retried_.size() && i < phrases_.size(); i++)
+      if (retried_[i]) r.push_back(phrases_[i].id);
+    sj["retried"] = r;
+    sj["revealed"] = revealed_;
+    sj["kind"] = kind_name(kind_);
+    sj["pointer"] = {{"word", pointer_word_}, {"sound", pointer_sound_}, {"omitted", pointer_omitted_}};
+    sj["good"] = session_good_;
+    sj["practice"] = practice_;
+    j["session"] = sj;
+  }
   val sp = val::global("spontalearn");
   if (!sp.isUndefined()) sp.call<void>("saveProgress", j.dump());
 }
@@ -421,6 +505,7 @@ void go_next() {
     return;
   }
   reset_card_ui();
+  save_state();
   maybe_autoplay_current();
   render();
 }
@@ -653,6 +738,13 @@ void render_summary(std::string& html) {
 
 void render() {
   std::string html;
+  if (screen_ == Screen::Card && (queue_.empty() || qpos_ < 0 ||
+                                  qpos_ >= static_cast<int>(queue_.size()))) {
+    screen_ = Screen::Home;   // a card always has a queue to stand on
+    queue_.clear();
+    reset_card_ui();
+    save_state();
+  }
   if (phrases_.empty()) {
     html = "<p class=\"status\">" + esc(flash_.empty() ? "Yuklanmoqda…" : flash_) + "</p>";
   } else if (screen_ == Screen::Welcome) {
@@ -785,9 +877,10 @@ void complete_session() {
     total_sessions_++;
     total_good_ += session_good_;
   }
-  save_state();
   screen_ = Screen::Summary;
+  queue_.clear();
   reset_card_ui();
+  save_state();
 }
 
 }  // namespace
@@ -882,7 +975,8 @@ EMSCRIPTEN_KEEPALIVE void sp_set_deck(const char* decks_tsv, const char* phrases
   flash_.clear();
   load_state();
   maybe_level_up();
-  if (!welcomed_) screen_ = Screen::Welcome;
+  if (resumed_) screen_ = Screen::Card;
+  else if (!welcomed_) screen_ = Screen::Welcome;
   render();
 }
 
@@ -897,6 +991,7 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
     for (size_t d = 0; d < decks_.size(); d++) {
       if (decks_[d].id == id && deck_unlocked(static_cast<int>(d))) {
         set_current_deck(static_cast<int>(d));
+        screen_ = Screen::Home;
         queue_.clear();
         reset_card_ui();
         save_state();
@@ -913,7 +1008,10 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
   }
   if (a == "start") {
     build_session();
-    if (!queue_.empty()) { screen_ = Screen::Card; maybe_autoplay_current(); }
+    if (!queue_.empty()) { screen_ = Screen::Card; }
+    else { screen_ = Screen::Home; queue_.clear(); reset_card_ui(); }
+    save_state();
+    if (screen_ == Screen::Card) maybe_autoplay_current();
     render();
     return;
   }
@@ -934,7 +1032,10 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
   }
   if (a == "practice") {
     build_practice();
-    if (!queue_.empty()) { screen_ = Screen::Card; maybe_autoplay_current(); }
+    if (!queue_.empty()) { screen_ = Screen::Card; }
+    else { screen_ = Screen::Home; queue_.clear(); reset_card_ui(); }
+    save_state();
+    if (screen_ == Screen::Card) maybe_autoplay_current();
     render();
     return;
   }
@@ -942,6 +1043,7 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
     screen_ = Screen::Home;
     queue_.clear();
     reset_card_ui();
+    save_state();   // leaving the session abandons it
     render();
     return;
   }
@@ -949,6 +1051,7 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
     screen_ = Screen::Profile;
     queue_.clear();
     reset_card_ui();
+    save_state();
     render();
     return;
   }
@@ -1034,6 +1137,7 @@ EMSCRIPTEN_KEEPALIVE void sp_on_result(const char* result_json, double seconds) 
       val sp = val::global("spontalearn");
       if (!sp.isUndefined()) sp.call<void>("scheduleAutoNext");
     }
+    save_state();   // reveal + verdict survive a reload; never applied twice
   }
   render();
 }

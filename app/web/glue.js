@@ -397,6 +397,9 @@
   const debug = new URLSearchParams(location.search).get("debug") === "1";
   Spontalearn().then(async (m) => {
     mod = m;
+    // Test hook: the same WASM exports that are already public on the module,
+    // used by app/test/interrupt.mjs to inject synthetic verdict results.
+    window.__sp_ccall = (name, ret, types, args) => m.ccall(name, ret, types, args);
     mod._sp_init();
     if (debug) mod.ccall("sp_set_debug", null, ["number"], [1]);
     if (scorerIsReady) markReady(Number(document.documentElement.dataset.threads || 1));

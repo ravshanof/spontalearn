@@ -36,6 +36,7 @@ node app/test/score.mjs         # good / close / not heard verdicts
 node app/test/welcome.mjs       # first run welcome, name, mic guidance
 node app/test/autostop.mjs      # recording auto-stops on silence
 node app/test/decks.mjs         # 7-deck path, unlock, switch, persistence
+node app/test/interrupt.mjs     # interruption-proof resume: walk + 300 fuzz runs
 sh tools/check-content.sh       # all 100 phrases proved (audio, targets, Uzbek)
 node app/test/fallback.mjs      # no Worker -> main-thread scorer
 node app/test/learning.mjs      # session, SRS, recall, streak (fake clock)

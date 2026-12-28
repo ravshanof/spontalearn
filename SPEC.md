@@ -116,8 +116,10 @@ projects/spontalearn/
 - **Encouraging feedback, never a percentage.** The raw score is internal. The
   learner sees one of a few states ("good", "close — try again") and at most the
   word or sound to retry. The thresholds live in one place in the app.
-- **Progress on the device.** Per-phrase state is stored locally in the browser;
-  no server ever sees it. `module-learning-flow` owns the session, recall mode,
+- **Progress on the device, interruption-proof.** Per-phrase state, deck
+  choice, streak and any unfinished session (queue, position, revealed verdict)
+  are stored locally in the browser; no server ever sees it. A reload or phone
+  sleep resumes on the same card without re-applying a verdict. `module-learning-flow` owns the session, recall mode,
   spaced repetition and difficulty levels; `module-motivation` owns the streak,
   stars and tactile/visual feedback.
 - **Hosting: tailnet-only over HTTPS.** `tools/serve.py` serves `dist/` on
