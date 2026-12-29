@@ -216,9 +216,12 @@
     window.__audioDiag = diag;
     window.__audioFailMode = window.__audioFailMode || null;   // test hook: null | "webaudio" | "html" | "all"
     const buffers = new Map();     // url -> AudioBuffer
-    const pending = new Map();     // url -> Promise
+    const queue = [];              // urls waiting to be fetched + decoded, one at a time
+    const queued = new Set();
+    let pumping = false;
+    let unlocked = false;
     let ctx = null;
-    let decoder = null;
+    let decoderCtx = null;
 
     function record(url, via, tap, ok, err) {
       diag.push({ t: Date.now(), url, via, tap, ok, err: err ? String(err) : null });
@@ -243,33 +246,58 @@
       }
       return ctx;
     }
-    function unlock() { ensureCtx(); }
-    async function load(url) {
-      if (buffers.has(url)) return buffers.get(url);
-      if (pending.has(url)) return pending.get(url);
-      const p = (async () => {
+    function decodeWith(c, ab) {
+      return new Promise((resolve) => {
+        let done = false;
+        const finish = (b) => { if (!done) { done = true; resolve(b || null); } };
         try {
-          const res = await fetch(url);
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          const ab = await res.arrayBuffer();
-          const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-          if (!Off) return null;
-          if (!decoder) decoder = new Off(1, 1, 24000);
-          const buf = await decoder.decodeAudioData(ab.slice(0));
-          buffers.set(url, buf);
-          return buf;
-        } catch (e) {
-          return null;
+          const p = c.decodeAudioData(ab, finish, () => finish(null));
+          if (p && typeof p.then === "function") p.then(finish, () => finish(null));
+        } catch (e) { finish(null); }
+      });
+    }
+    // Fetch + decode ONE clip at a time, only after the first user gesture
+    // unlocked audio. (Many parallel decodes or decoding before any gesture
+    // stalls iOS Safari.) Reruns on demand until done.
+    async function pump() {
+      if (pumping || !unlocked) return;
+      pumping = true;
+      try {
+        while (unlocked && queue.length) {
+          const url = queue[0];
+          if (buffers.has(url)) { queue.shift(); queued.delete(url); continue; }
+          let buf = null;
+          try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            const ab = await res.arrayBuffer();
+            const c = ctx || decoderCtx || (decoderCtx = (() => {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              try { return AC ? new AC() : null; } catch (e) { return null; }
+            })());
+            buf = c ? await decodeWith(c, ab.slice(0)) : null;
+          } catch (e) { buf = null; }
+          if (buf) buffers.set(url, buf);
+          queue.shift(); queued.delete(url);
         }
-      })();
-      pending.set(url, p);
-      const b = await p;
-      pending.delete(url);
-      return b;
+      } finally {
+        pumping = false;
+      }
     }
-    function prefetch(urls) {
-      for (const u of urls) if (u && !buffers.has(u) && !pending.has(u)) load(u);
+    function enqueue(url) {
+      if (!url || buffers.has(url) || queued.has(url)) return;
+      queued.add(url); queue.push(url);
+      if (unlocked) pump();
     }
+    // Queue clips for decoding once audio is unlocked (no fetch/decode storm at
+    // page load: the page paints first, the model download has priority).
+    function prefetch(urls) { for (const u of urls) enqueue(u); }
+    function unlock() {
+      unlocked = true;
+      ensureCtx();
+      pump();
+    }
+    function load(url) { enqueue(url); }
     function play(url, { tap = true } = {}) {
       try { (window.__played = window.__played || []).push(url); } catch (e) {}
       const mode = window.__audioFailMode || null;
@@ -290,7 +318,7 @@
             record(url, "webaudio", tap, false, e);
           }
         } else {
-          load(url);   // decode in the background so the next play is WebAudio
+          enqueue(url);   // decode in the background so the next play is WebAudio
         }
       }
       // 2. Single HTMLAudio fallback, created synchronously inside the gesture.
@@ -300,7 +328,7 @@
           el.preload = "auto";
           const pr = el.play();
           if (pr && typeof pr.then === "function") {
-            pr.then(() => markOk(url, "html", tap)).catch((e) => { load(url); reportFail(url, tap, e); });
+            pr.then(() => markOk(url, "html", tap)).catch((e) => { enqueue(url); reportFail(url, tap, e); });
             return;
           }
           markOk(url, "html", tap);
@@ -545,10 +573,16 @@
         navigator.serviceWorker.getRegistration().then((reg) => { if (reg) reg.update().catch(() => {}); }).catch(() => {});
       }
     };
-    // Register right away (not on load) so the offline warm-up of the lesson
-    // audio starts while she is still on the welcome/quiz screens.
+    // Register early (so updates arrive), but the big offline warm-up is asked
+    // for only once the page has loaded and is idle: first paint and the
+    // lessons download get priority on a phone connection.
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
       reg.update().catch(() => {});
+      const askWarm = () => setTimeout(() => {
+        navigator.serviceWorker.ready.then((r) => { try { if (r.active) r.active.postMessage("warm"); } catch (e) {} }).catch(() => {});
+      }, 1500);
+      if (document.readyState === "complete") askWarm();
+      else window.addEventListener("load", askWarm, { once: true });
     }).catch(() => {});
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") checkForUpdate();

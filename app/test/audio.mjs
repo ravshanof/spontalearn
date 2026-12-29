@@ -35,11 +35,13 @@ try {
   // ---------- Run 1: normal device, every control makes sound through the engine ----------
   await t.page.goto(t.base, { waitUntil: "networkidle0" });
   await t.page.waitForSelector(".welcome");
-  await waitBuffer("audio/word/ship.mp3");   // quiz words decoded before they are tapped
+  // Nothing is fetched or decoded before the first tap (page paints first).
+  const early = await t.page.evaluate(() => window.__spAudio.buffers.size);
+  if (early !== 0) throw new Error("audio must not decode before the first gesture, got " + early + " buffers");
 
-  await t.page.click('[data-action="welcome_done"]');
+  await t.page.click('[data-action="welcome_done"]');   // unlocks audio -> sequential decode starts
   await t.page.waitForSelector(".quiz");
-  await new Promise((r) => setTimeout(r, 200));
+  await waitBuffer("audio/word/ship.mp3");   // quiz word decoded before it is tapped
   // The quiz Tinglang button: real tap -> WebAudio buffer -> audible.
   const before = (await diag()).length;
   await t.page.click('[data-action="quiz_play"]');

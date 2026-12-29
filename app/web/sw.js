@@ -76,7 +76,13 @@ self.addEventListener("activate", (event) => {
       await self.clients.claim();
     })(),
   );
-  warmUp();   // not awaited: activation is never held back by the big files
+});
+
+// The page asks for the background warm-up once it has loaded and is idle, so
+// the first paint and the lessons download are never starved by 400+ fetches.
+let warmed = false;
+self.addEventListener("message", (event) => {
+  if (event.data === "warm" && !warmed) { warmed = true; warmUp(); }
 });
 
 self.addEventListener("fetch", (event) => {
