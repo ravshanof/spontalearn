@@ -25,6 +25,7 @@ projects/spontalearn/
 ├── module-learning-flow.md          session, recall, SRS, levels [module-design]
 ├── module-beginner-ladder.md        beginner deck, listening cards, slow audio,
 │                                    calibration, onboarding, habit design [module-design]
+├── module-audio-engine.md           one audio engine, sound probe, no silent failures [module-design]
 ├── module-motivation.md             streak, stars, sfx, mascot, feedback [module-design]
 ├── task-pronunciation-research.md   model choice, settled          [task-spec, done]
 └── task-client-stack.md             first-slice stack proof        [task-spec, draft]
@@ -32,6 +33,11 @@ projects/spontalearn/
 
 ## Decisions
 
+- **One audio engine; no silent playback failures.** All sound goes through a
+  single WebAudio-buffer engine in `glue.js` (one HTMLAudio fallback, enforced
+  by `check-content.sh`); tap failures show "Ovoz chiqmadi — yana bir marta
+  bosing"; the onboarding roadmap runs a real one-tap sound probe before
+  letting her into a lesson. See `module-audio-engine`.
 - **Onboarding: placement quiz, intensity, roadmap, gated start.** A fresh
   learner answers an adaptive listening quiz (6 minimal pairs → beginner vs
   goal deck), picks an intensity (3/5/8 cards per session) and optional goal,

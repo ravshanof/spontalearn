@@ -201,39 +201,121 @@
   let chunks = [];
   let autoNextTimer = null;
 
-  // ---- sound palette (offline, tiny) + Telegram haptics ----------------------
+  // ---- one audio engine ----------------------------------------------------
+  // Every sound the learner can hear goes through this engine: one unlocked
+  // WebAudio graph playing decoded buffers (so a tap starts sound
+  // synchronously, reliably on iOS), with ONE HTMLAudio fallback when a buffer
+  // is not ready or WebAudio is unavailable. Feature code never calls
+  // `new Audio` itself. Failures are never silent: a tap-initiated failure
+  // shows a message ("Ovoz chiqmadi — yana bir marta bosing") and everything
+  // is recorded in window.__audioDiag for ?debug=1 / tests.
   const SFX = ["good", "close", "levelup", "streak"];
-  let audioCtx = null;
-  const sfxBuffers = {};
   let sfxMuted = false;
+  const audio = (() => {
+    const diag = [];
+    window.__audioDiag = diag;
+    window.__audioFailMode = window.__audioFailMode || null;   // test hook: null | "webaudio" | "html" | "all"
+    const buffers = new Map();     // url -> AudioBuffer
+    const pending = new Map();     // url -> Promise
+    let ctx = null;
+    let decoder = null;
 
-  function unlockAudio() {
-    try {
-      if (!audioCtx) {
+    function record(url, via, tap, ok, err) {
+      diag.push({ t: Date.now(), url, via, tap, ok, err: err ? String(err) : null });
+      if (diag.length > 60) diag.shift();
+    }
+    function markOk(url, via, tap) {
+      record(url, via, tap, true, null);
+      if (mod) mod.ccall("sp_on_audio_ok", null, [], []);
+    }
+    function reportFail(url, tap, err) {
+      record(url, "none", tap, false, err);
+      if (tap && mod) mod.ccall("sp_set_audio_error", null, ["string"], ["Ovoz chiqmadi — yana bir marta bosing"]);
+    }
+    function ensureCtx() {
+      if (!ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        audioCtx = new AC();
+        if (!AC) return null;
+        try { ctx = new AC(); } catch (e) { ctx = null; }
       }
-      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
-    } catch (e) {}
-  }
-  async function loadSfx() {
-    for (const name of SFX) {
-      try {
-        const res = await fetch("audio/sfx/" + name + ".mp3");
-        if (!res.ok) continue;
-        const ab = await res.arrayBuffer();
-        if (audioCtx) sfxBuffers[name] = await audioCtx.decodeAudioData(ab);
-      } catch (e) {}
+      if (ctx && ctx.state === "suspended") {
+        try { ctx.resume().catch(() => {}); } catch (e) {}
+      }
+      return ctx;
     }
-  }
-  function ensureSfx() {
-    unlockAudio();
-    if (audioCtx && !ensureSfx.started) {
-      ensureSfx.started = true;
-      loadSfx();
+    function unlock() { ensureCtx(); }
+    async function load(url) {
+      if (buffers.has(url)) return buffers.get(url);
+      if (pending.has(url)) return pending.get(url);
+      const p = (async () => {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const ab = await res.arrayBuffer();
+          const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+          if (!Off) return null;
+          if (!decoder) decoder = new Off(1, 1, 24000);
+          const buf = await decoder.decodeAudioData(ab.slice(0));
+          buffers.set(url, buf);
+          return buf;
+        } catch (e) {
+          return null;
+        }
+      })();
+      pending.set(url, p);
+      const b = await p;
+      pending.delete(url);
+      return b;
     }
-  }
+    function prefetch(urls) {
+      for (const u of urls) if (u && !buffers.has(u) && !pending.has(u)) load(u);
+    }
+    function play(url, { tap = true } = {}) {
+      try { (window.__played = window.__played || []).push(url); } catch (e) {}
+      const mode = window.__audioFailMode || null;
+      if (mode === "all") { reportFail(url, tap, "forced failure"); return; }
+      // 1. Decoded buffer through the unlocked WebAudio graph.
+      if (mode !== "webaudio") {
+        const c = ensureCtx();
+        const buf = buffers.get(url);
+        if (c && buf) {
+          try {
+            const src = c.createBufferSource();
+            src.buffer = buf;
+            src.connect(c.destination);
+            src.start(0);
+            markOk(url, "webaudio", tap);
+            return;
+          } catch (e) {
+            record(url, "webaudio", tap, false, e);
+          }
+        } else {
+          load(url);   // decode in the background so the next play is WebAudio
+        }
+      }
+      // 2. Single HTMLAudio fallback, created synchronously inside the gesture.
+      if (mode !== "html") {
+        try {
+          const el = new Audio(url);
+          el.preload = "auto";
+          const pr = el.play();
+          if (pr && typeof pr.then === "function") {
+            pr.then(() => markOk(url, "html", tap)).catch((e) => { load(url); reportFail(url, tap, e); });
+            return;
+          }
+          markOk(url, "html", tap);
+          return;
+        } catch (e) {
+          reportFail(url, tap, e);
+          return;
+        }
+      }
+      reportFail(url, tap, "forced failure");
+    }
+    return { prefetch, load, unlock, play, diag, buffers };
+  })();
+  window.__spAudio = audio;   // test/debug hook: engine diagnostics and buffer map
+  audio.prefetch(SFX.map((n) => "audio/sfx/" + n + ".mp3"));
 
   function telegramHaptic(kind) {
     try {
@@ -251,34 +333,28 @@
   window.spontalearn = {
     playAudio(id, slow) {
       const dir = slow ? "audio/slow/" : "audio/";
-      new Audio(dir + encodeURIComponent(id) + ".mp3").play().catch(() => {
-        if (mod) mod.ccall("sp_set_error", null, ["string"], ["Audio ochilmadi"]);
-      });
+      audio.play(dir + encodeURIComponent(id) + ".mp3", { tap: true });
     },
-    // One word's own clip: listening-card choices and "Sekin"/replay.
+    // One word's own clip: listening-card choices, quiz words and replay.
     playWord(slug) {
-      try { new Audio("audio/word/" + encodeURIComponent(slug) + ".mp3").play().catch(() => {}); } catch (e) {}
+      audio.play("audio/word/" + encodeURIComponent(slug) + ".mp3", { tap: true });
     },
     // Remediation after "Yana bir bor": the missed word's own clip, then the
     // whole phrase, so the learner hears the fix in context.
     playRemediation(wordSlug, id) {
-      try {
-        const word = new Audio("audio/word/" + encodeURIComponent(wordSlug) + ".mp3");
-        let followed = false;
-        const follow = () => {
-          if (followed) return;
-          followed = true;
-          try { new Audio("audio/" + encodeURIComponent(id) + ".mp3").play().catch(() => {}); } catch (e) {}
-        };
-        word.onended = follow;
-        setTimeout(follow, 1200);
-        word.play().catch(() => follow());
-      } catch (e) {}
+      audio.play("audio/word/" + encodeURIComponent(wordSlug) + ".mp3", { tap: true });
+      let followed = false;
+      const follow = () => {
+        if (followed) return;
+        followed = true;
+        audio.play("audio/" + encodeURIComponent(id) + ".mp3", { tap: false });
+      };
+      setTimeout(follow, 1200);
     },
     // Quiet autoplay for a new learn card: if the browser blocks it, the
     // learner just taps Tinglang.
     autoplayAudio(id) {
-      try { new Audio("audio/" + encodeURIComponent(id) + ".mp3").play().catch(() => {}); } catch (e) {}
+      audio.play("audio/" + encodeURIComponent(id) + ".mp3", { tap: false });
     },
     // Auto-advance timer armed by C++ after a Good verdict; C++ re-checks.
     scheduleAutoNext() {
@@ -391,18 +467,7 @@
       window.__sfxCalls.push(name);
       if (sfxMuted) return;
       window.__sfxPlayed = (window.__sfxPlayed || 0) + 1;
-      try {
-        ensureSfx();
-        const buf = sfxBuffers[name];
-        if (audioCtx && buf) {
-          const src = audioCtx.createBufferSource();
-          src.buffer = buf;
-          src.connect(audioCtx.destination);
-          src.start();
-        } else if (!audioCtx) {
-          new Audio("audio/sfx/" + encodeURIComponent(name) + ".mp3").play().catch(() => {});
-        }
-      } catch (e) {}
+      audio.play("audio/sfx/" + encodeURIComponent(name) + ".mp3", { tap: true });
     },
     setMuted(m) {
       sfxMuted = !!m;
@@ -457,7 +522,7 @@
   });
 
   app.addEventListener("click", (e) => {
-    unlockAudio();   // first user gesture unlocks WebAudio for the sfx palette
+    audio.unlock();   // first user gesture unlocks the one audio engine
     const el = e.target.closest("[data-action]");
     if (!el || el.disabled || !mod) return;
     window.spontalearn.vibrate(0);
@@ -522,6 +587,20 @@
         fetch("phrases.json").then((r) => r.json()),
       ]);
       for (const d of deck.decks) for (const p of d.phrases) targets.set(p.id, p.target);
+      // Preload everything the first minutes need: quiz words and the beginner
+      // deck's phrase + slow clips, decoded before they are tapped.
+      const pre = [];
+      const slugify = (w) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
+      for (const line of tsv.split("\n")) {
+        const c = line.split("\t");
+        if (c.length < 8) continue;
+        if (c[5] === "listen") for (const w of (c[6] || "").split("|")) if (w) pre.push("audio/word/" + slugify(w) + ".mp3");
+        if (c[4] === "start" && c[5] === "say") {
+          pre.push("audio/" + c[0] + ".mp3");
+          pre.push("audio/slow/" + c[0] + ".mp3");
+        }
+      }
+      audio.prefetch(pre);
       mod.ccall("sp_set_deck", null, ["string", "string"], [decksTsv, tsv]);
     } catch (e) {
       mod.ccall("sp_set_error", null, ["string"], ["Yuklanmadi"]);

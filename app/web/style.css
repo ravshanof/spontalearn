@@ -213,6 +213,9 @@ body {
 .tag { font-size: .72rem; font-weight: 800; letter-spacing: .02em; padding: 2px 7px; border-radius: 999px; background: var(--bg-soft); color: var(--muted); vertical-align: middle; }
 .step.current .tag { background: var(--accent); color: var(--accent-fg); }
 .goal-tag { color: var(--accent); border: 1px solid var(--accent); background: transparent; }
+.probe { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--card); }
+.probe p { margin: 0; }
+.status.warn { color: var(--retry); font-weight: 700; }
 
 /* profile */
 .greet { margin: 0; font-size: 1.25rem; font-weight: 800; }

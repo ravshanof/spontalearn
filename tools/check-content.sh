@@ -6,6 +6,13 @@ cd "$root"
 [ -f prototype/node_modules/pronunciada/index.mjs ] || { echo "missing prototype/node_modules (run npm install pronunciada in prototype/)"; exit 1; }
 [ -f prototype/pronunciada-browser/models/model.onnx ] || { echo "missing Pronunciada browser model"; exit 1; }
 node tools/check_content.mjs
+# One audio engine: no feature code may create its own Audio element.
+grep -q "new Audio(" app/web/glue.js || { echo "audio engine missing"; exit 1; }
+n=$(grep -c "new Audio(" app/web/glue.js)
+[ "$n" -eq 1 ] || { echo "new Audio( appears $n times in glue.js; must be only in the engine"; exit 1; }
+for f in dist/app.js dist/worker.js dist/sw.js; do
+  if grep -q "new Audio(" "$f" 2>/dev/null; then echo "new Audio( found in $f"; exit 1; fi
+done
 .venv/bin/python tools/find_pairs.py
 .venv/bin/python - <<'PY'
 import json

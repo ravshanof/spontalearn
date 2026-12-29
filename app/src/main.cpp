@@ -88,6 +88,8 @@ bool welcomed_ = false;
 bool hint_done_ = false;
 bool muted_ = false;
 bool confirm_reset_ = false;   // Profile: "Progressni tozalash" waits for a yes
+bool audio_ok_ = false;        // a real sound probe played through the audio engine
+std::string audio_error_;      // last visible audio failure on the roadmap probe
 std::string intensity_ = "normal";   // light (3) / normal (5) / intense (8) cards per session
 std::string placement_ = "beginner"; // placement quiz result: beginner / goal
 std::vector<int> quiz_items_;        // listening phrases used by the placement quiz
@@ -735,6 +737,7 @@ void render_quiz(std::string& html) {
     html += "<button class=\"choice\" data-action=\"choose:" + esc(word_slug(w)) + "\">" + esc(w) + "</button>";
   }
   html += "</div></main>";
+  if (!flash_.empty()) html += "<div class=\"verdict\" aria-live=\"polite\">" + esc(flash_) + "</div>";
   html += mascot_svg("idle");
   html += "<div class=\"actions\"><button class=\"btn primary\" data-action=\"quiz_play\">Tinglang</button></div>";
   html += "<p class=\"small\">Yozish kerak emas — faqat eshitgan soʼzingizni bosing.</p>";
@@ -797,21 +800,30 @@ void render_roadmap(std::string& html) {
   }
   html += "</ol>";
   if (onboarding) {
-    if (scorer_ready_) {
-      html += "<button class=\"btn primary big\" data-action=\"onboarding_start\">Boshlaymiz</button>";
-    } else {
+    if (!scorer_ready_) {
       html += "<button class=\"btn primary big\" data-action=\"onboarding_start\" disabled>Darslaringiz yuklanmoqda…</button>";
       html += "<div class=\"bar\" aria-hidden=\"true\"><i style=\"width:" +
               (scorer_progress_.empty() ? std::string("15%") : esc(scorer_progress_)) + "\"></i></div>";
       html += "<p class=\"status\">Darslaringiz yuklanmoqda…" +
               (scorer_progress_.empty() ? "" : " " + esc(scorer_progress_)) +
               " <span class=\"small\">(faqat bir marta)</span></p>";
-    }
-    if (!scorer_ready_ && !scorer_error_.empty()) {
-      html += "<p class=\"status\">Darslar yuklanmadi — qayta urinib koʼring</p>";
-      html += "<button class=\"btn\" data-action=\"retry_scorer\">Qayta urinish</button>";
-      if (debug_) html += "<p class=\"status\">" + esc(scorer_error_) + "</p>";
-    } else if (scorer_ready_) {
+      if (!scorer_error_.empty()) {
+        html += "<p class=\"status\">Darslar yuklanmadi — qayta urinib koʼring</p>";
+        html += "<button class=\"btn\" data-action=\"retry_scorer\">Qayta urinish</button>";
+        if (debug_) html += "<p class=\"status\">" + esc(scorer_error_) + "</p>";
+      }
+    } else if (!audio_ok_) {
+      // The lessons are ready; make sure a real sound plays on THIS phone
+      // before letting her into a lesson (one tap, through the same engine).
+      html += "<button class=\"btn primary big\" data-action=\"onboarding_start\" disabled>Boshlaymiz</button>";
+      html += "<div class=\"probe\"><p>Boshlashdan oldin ovozni sinab koʼramiz: «Tinglang»ni bosing.</p>";
+      html += "<button class=\"btn\" data-action=\"audio_probe\">Tinglang</button></div>";
+      if (!audio_error_.empty()) {
+        html += "<p class=\"status warn\" role=\"alert\">" + esc(audio_error_) + "</p>";
+        html += "<p class=\"small\">Telefon ovozini yoqing yoki brauzerga ovozga ruxsat bering, keyin «Tinglang»ni qayta bosing.</p>";
+      }
+    } else {
+      html += "<button class=\"btn primary big\" data-action=\"onboarding_start\">Boshlaymiz</button>";
       html += "<p class=\"small\">Darslaringiz tayyor. Boshlaymiz!</p>";
     }
   } else {
@@ -1476,6 +1488,7 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
     if (a == "quiz_play" || a == "play") {
       if (quiz_i_ < static_cast<int>(quiz_items_.size()))
         js_play_word(word_slug(phrases_[quiz_items_[quiz_i_]].en));
+      render();
       return;
     }
     if (a.rfind("choose:", 0) == 0 && quiz_i_ < static_cast<int>(quiz_items_.size())) {
@@ -1531,7 +1544,18 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
     return;
   }
   if (screen_ == Screen::Roadmap) {
+    if (a == "audio_probe") {
+      audio_error_.clear();
+      if (!quiz_items_.empty()) js_play_word(word_slug(phrases_[quiz_items_[0]].en));
+      else {
+        for (int i : decks_.empty() ? std::vector<int>{} : decks_[0].phrases)
+          if (phrases_[i].kind == 0) { js_play_audio(phrases_[i].id, false); break; }
+      }
+      render();
+      return;
+    }
     if (a == "onboarding_start") {
+      if (!scorer_ready_ || !audio_ok_) { render(); return; }
       welcomed_ = true;
       std::string start_id = decks_.empty() ? "" : decks_[0].id;
       if (placement_ == "goal") {
@@ -1849,6 +1873,22 @@ EMSCRIPTEN_KEEPALIVE void sp_set_name(const char* name) {
   // On Welcome the input already shows the name; re-rendering mid-blur would
   // replace the button before its click lands.
   if (screen_ != Screen::Welcome) render();
+}
+
+// Audio engine callbacks: a real playback succeeded / a tap-initiated one failed.
+EMSCRIPTEN_KEEPALIVE void sp_on_audio_ok() {
+  bool was = audio_ok_;
+  audio_ok_ = true;
+  audio_error_.clear();
+  if (!was || screen_ == Screen::Roadmap || screen_ == Screen::Quiz || screen_ == Screen::Home) {
+    if (screen_ == Screen::Home || screen_ == Screen::Roadmap || screen_ == Screen::Quiz) render();
+  }
+}
+
+EMSCRIPTEN_KEEPALIVE void sp_set_audio_error(const char* message) {
+  audio_error_ = message ? message : "Ovoz chiqmadi — yana bir marta bosing";
+  flash_ = audio_error_;
+  render();
 }
 
 EMSCRIPTEN_KEEPALIVE void sp_set_error(const char* message) {

@@ -144,7 +144,9 @@ export async function setup({ fixtures = {}, url = null, startDeck = null } = {}
   }
   await page.evaluateOnNewDocument(() => {
     window.__played = [];
-    window.Audio = class { constructor(s) { this.src = s; } play() { window.__played.push(this.src); return Promise.resolve(); } };
+    // Audio fallback stub: the engine itself records every attempt in
+    // window.__played (see app/web/glue.js), so this only resolves play().
+    window.Audio = class { constructor(s) { this.src = s; } play() { return Promise.resolve(); } };
     Object.defineProperty(navigator, "clipboard", { value: { writeText: (t) => { window.__copied = t; return Promise.resolve(); } }, configurable: true });
     window.__vibrations = [];
     navigator.vibrate = (p) => { window.__vibrations.push(p); return true; };

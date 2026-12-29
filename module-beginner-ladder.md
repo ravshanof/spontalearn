@@ -82,7 +82,10 @@ daily floor so a busy day still counts.
   (`scorer_ready_`), showing "Darslaringiz yuklanmoqda…" + progress bar; the
   same gate is enforced in C++ (`onboarding_start`, `start`, `practice` are
   ignored while not ready). Home's primary button is gated the same way.
-  Reachable later from Home as "Yoʼl xaritasi".
+  Once the lessons are ready, the CTA also waits for the one-tap sound probe
+  through the audio engine (`module-audio-engine`): if no sound has played yet
+  the roadmap asks her to tap «Tinglang» and shows recovery guidance if it
+  fails. Reachable later from Home as "Yoʼl xaritasi".
 - **Download during onboarding**: the scorer worker starts at page load and
   the service worker registers immediately; its background warm-up caches
   phrase audio first (`audio/<id>.mp3`), then slow/word clips, then the rest.
@@ -122,6 +125,8 @@ daily floor so a busy day still counts.
 - `app/test/beginner.mjs`: warm day-1 cards all from calibration, first is
   listening, wrong choice changes no SRS, Sekin plays `audio/slow/<id>.mp3`,
   summary prompts save `when`/`goal`, plan/floor/can-say persist reload.
+- `app/test/audio.mjs`: every audio-bearing tap plays via the single engine,
+  failures are visible, the roadmap probe gates "Boshlaymiz".
 - `app/test/curriculum.mjs`: walks the real onboarding (welcome → quiz → setup
   → roadmap → start) before every random history; first card invariant and
   goal/when/intensity actions; `sh tools/check-content.sh`: pairs are CMUdict
