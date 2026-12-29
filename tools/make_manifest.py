@@ -21,6 +21,8 @@ def main(dist: str) -> None:
     for dirpath, _, names in os.walk(dist):
         for n in names:
             rel = os.path.relpath(os.path.join(dirpath, n), dist)
+            if rel.endswith(".gz"):
+                continue  # wire compression only; the server picks it up transparently
             if rel == "cache-manifest.json" or rel in WORKER_CACHED or rel == "word_targets.json":
                 continue
             if rel.startswith("pronunciada/ort/"):

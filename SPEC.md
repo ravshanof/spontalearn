@@ -109,6 +109,14 @@ projects/spontalearn/
 - **Remediation on "close".** The missed word is shown big (`.pointer`) and
   `playRemediation(wordSlug, id)` plays `audio/word/<slug>.mp3`, then the full
   phrase; the sound in question is still named under it.
+- **Cold-start payload: pre-compressed static files, verified floor 59.5 MiB
+  wire.** `app/build.sh` pre-compresses `.wasm/.js/.onnx/.bin/.tsv/.json/
+  .html/.css/.txt` to `.gz` and `tools/serve.py` serves them with
+  `Content-Encoding: gzip` (raw otherwise); `app/test/payload.mjs` measures the
+  real wire bytes (80.2 → 59.5 MiB, −20.7 MiB) and proves the floor: the model
+  is already int4 (`MatMulNBits`), 74% of the wire. TinyASR was evaluated (2×
+  smaller ASR, no phoneme probabilities, GPLv3) and not adopted — see
+  `task-payload-and-tinyasr`.
 - **Local pronunciation scoring: Pronunciada's C++ WASM core.** The learner's
   recording is scored on-device against the phrase's expected sounds; sentence,
   word and per-sound probabilities come back as JSON. English is one 52 MB

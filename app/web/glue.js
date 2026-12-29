@@ -142,7 +142,7 @@
       got += value.length;
       if (got - last >= 524288) {
         last = got;
-        reportProgress(total ? label + " " + Math.round((100 * got) / total) + "%" : label + " " + Math.round(got / 1048576) + " MB");
+        reportProgress(total ? label + " " + Math.min(99, Math.round((100 * got) / total)) + "%" : label + " " + Math.round(got / 1048576) + " MB");
       }
     }
     const bytes = new Uint8Array(got);

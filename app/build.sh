@@ -38,5 +38,17 @@ VER=$( (cat dist/app.wasm dist/glue.js dist/worker.js dist/style.css dist/phrase
 printf 'self.SPONTALEARN_CACHE = "spontalearn-shell-%s";\nself.SPONTALEARN_MODEL_CACHE = "spontalearn-model-v1";\n' "$VER" > dist/version.js
 .venv/bin/python tools/make_manifest.py dist
 
+# Static pre-compression for the wire: serve.py sends <file>.gz with
+# Content-Encoding: gzip when the browser accepts it. mp3 and png are already
+# compressed and stay raw; .gz files never enter the manifest.
+find dist -type f \( -name '*.wasm' -o -name '*.js' -o -name '*.onnx' \
+  -o -name '*.bin' -o -name '*.tsv' -o -name '*.json' -o -name '*.html' \
+  -o -name '*.css' -o -name '*.txt' \) -size +1k -print0 |
+  xargs -0 -r -n1 -P4 sh -c '
+    sz=$(stat -c%s "$0")
+    if [ "$sz" -gt 4000000 ]; then gzip -1 -n -c "$0" > "$0.gz"; else gzip -6 -n -c "$0" > "$0.gz"; fi
+  '
+
 ls -lh dist | sed 's/^/  /'
 du -sh dist/pronunciada
+echo "wire cold load (gzip): $(du -cb $(find dist -type f -name '*.gz') | tail -1 | cut -f1) bytes in .gz files"

@@ -28,6 +28,36 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
+    def _send_gzip(self, path: str) -> bool:
+        """If a pre-compressed sibling exists and the client accepts gzip,
+        send it with Content-Encoding: gzip. Returns True when handled."""
+        gz = path + ".gz"
+        if "gzip" not in self.headers.get("Accept-Encoding", "") or not os.path.exists(gz):
+            return False
+        with open(gz, "rb") as f:
+            data = f.read()
+        self.send_response(200)
+        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+        return True
+
+    def do_GET(self):
+        path = self.translate_path(self.path)
+        if os.path.isfile(path) and self._send_gzip(path):
+            return
+        super().do_GET()
+
+    def do_HEAD(self):
+        path = self.translate_path(self.path)
+        if os.path.isfile(path) and self._send_gzip(path):
+            return
+        super().do_HEAD()
+
     def log_message(self, fmt, *args):
         pass
 

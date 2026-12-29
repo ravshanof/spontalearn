@@ -56,3 +56,13 @@ node app/test/offline.mjs       # reload with network off, scoring offline
 node app/test/tailnet.mjs       # the published URL end-to-end
 node app/test/perf.mjs 4        # timings at 4x CPU throttle
 ```
+
+## Wire compression
+
+`app/build.sh` writes `<file>.gz` next to every compressible asset (`.wasm`,
+`.js`, `.onnx`, `.bin`, `.tsv`, `.json`, `.html`, `.css`, `.txt`); `tools/serve.py`
+serves the `.gz` sibling with `Content-Encoding: gzip` when the request sends
+`Accept-Encoding: gzip`, and the raw file otherwise. mp3 stays raw. A cold
+load is 59.5 MiB on the wire (was 80.2 MiB); `node app/test/payload.mjs` prints
+the breakdown and checks integrity. Restart `spontalearn.service` after
+changing serve.py so the new handler is loaded.

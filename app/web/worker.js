@@ -48,7 +48,8 @@ async function fetchCached(url, label) {
     got += value.length;
     if (got - lastPost >= 524288 || (total && got >= total)) {
       lastPost = got;
-      progress(total ? label + " " + Math.round((100 * got) / total) + "%"
+      // total is the compressed wire size; got counts decoded bytes, so clamp.
+      progress(total ? label + " " + Math.min(99, Math.round((100 * got) / total)) + "%"
                      : label + " " + mb(got) + " MB");
     }
   }
