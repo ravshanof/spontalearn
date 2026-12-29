@@ -90,6 +90,14 @@ bool muted_ = false;
 bool confirm_reset_ = false;   // Profile: "Progressni tozalash" waits for a yes
 bool audio_ok_ = false;        // a real sound probe played through the audio engine
 std::string audio_error_;      // last visible audio failure on the roadmap probe
+// Loading game: Bulbulcha hosts the download with a quote rotation.
+std::vector<int> quote_order_; // indices of the quotes, no repeats until all shown
+int quote_pos_ = 0;
+int quote_last_ = -1;          // last shown quote index (so a reshuffle never repeats it)
+double loading_started_ = -1;
+double progress_changed_ = -1;
+double last_tap_ = -1;
+std::string last_progress_seen_;
 std::string intensity_ = "normal";   // light (3) / normal (5) / intense (8) cards per session
 std::string placement_ = "beginner"; // placement quiz result: beginner / goal
 std::vector<int> quiz_items_;        // listening phrases used by the placement quiz
@@ -268,6 +276,120 @@ std::string mascot_svg(const std::string& mood) {
   h += "<circle class=\"cheek c2\" cx=\"68\" cy=\"60\" r=\"5\"/>";
   h += "</svg></div>";
   return h;
+}
+
+// ---------- loading game (one host for every wait state) ----------
+const std::vector<std::string>& bulbul_quotes() {
+  static const std::vector<std::string> q = {
+      "Salom! Men Bulbulçaman. Darslaringiz tayyorlanmoqda — bir daqiqa sabr.",
+      "Har kuni bir daqiqa — bir oyda şunça koʼp ibora!",
+      "Xato qiliş — oʼrganişning bir qismi. Qoʼrqmang.",
+      "Bolam uxlayaptimi? Unda bir karta — boʼldi!",
+      "Eşitiş — gapirişning yarmi. Avval quloq, keyin til.",
+      "Siz bugun ertagidan bir qadam oldinda turibsiz.",
+      "Şoşilmang. Har bir soʼz oʼz joyiga tuşadi.",
+      "Kiçik qadamlar — katta yoʼl. Davom etamiz!",
+      "«Eşitmadim» — bu xato emas, yana bir imkoniyat.",
+      "Bulbulça sizga işonadi: bugun ham bitta karta!",
+      "Yaxşi eşitgan soʼz — tez aytilgan soʼz.",
+      "Darslaringiz deyarli tayyor. Çuqur nafas oling — boşlaymiz!",
+      "Har bir ozʼgariş — jimgina. Siz baribir ozʼgaryapsiz.",
+  };
+  return q;
+}
+
+unsigned quote_rng_state = 0x5eed1234u;
+unsigned quote_rand() {
+  quote_rng_state ^= quote_rng_state << 13;
+  quote_rng_state ^= quote_rng_state >> 17;
+  quote_rng_state ^= quote_rng_state << 5;
+  return quote_rng_state;
+}
+
+void refill_quote_order() {
+  size_t n = bulbul_quotes().size();
+  quote_order_.resize(n);
+  for (size_t i = 0; i < n; i++) quote_order_[i] = static_cast<int>(i);
+  for (size_t i = n; i > 1; i--) {
+    size_t j = quote_rand() % i;
+    std::swap(quote_order_[i - 1], quote_order_[j]);
+  }
+  // never repeat the quote that was just shown when starting a new round
+  if (n > 1 && quote_order_[0] == quote_last_) std::swap(quote_order_[0], quote_order_[1]);
+  quote_pos_ = 0;
+}
+
+const std::string& current_quote() {
+  if (quote_order_.empty()) refill_quote_order();
+  if (quote_pos_ < 0 || quote_pos_ >= static_cast<int>(quote_order_.size())) quote_pos_ = 0;
+  return bulbul_quotes()[quote_order_[quote_pos_]];
+}
+
+void advance_quote() {
+  if (quote_order_.empty()) { refill_quote_order(); }
+  else {
+    quote_pos_++;
+    if (quote_pos_ >= static_cast<int>(quote_order_.size())) refill_quote_order();
+  }
+  quote_last_ = quote_order_[quote_pos_];
+}
+
+bool loading_active() { return !scorer_ready_; }
+
+void note_progress(double now) {
+  if (loading_started_ < 0) loading_started_ = now;
+  if (scorer_progress_ != last_progress_seen_) {
+    last_progress_seen_ = scorer_progress_;
+    progress_changed_ = now;
+  }
+  if (progress_changed_ < 0) progress_changed_ = loading_started_;
+}
+
+bool loading_frozen(double now) {
+  if (loading_started_ < 0) return false;
+  return now - std::max(loading_started_, progress_changed_) > 4000.0;
+}
+
+std::string loading_mood(double now) {
+  if (now - last_tap_ < 1000.0) return "cheer";
+  return loading_frozen(now) ? "sleepy" : "idle";
+}
+
+std::string loading_status_line(double now) {
+  if (loading_frozen(now))
+    return "Bulbulça şu yerda. Darslar sekin yuklanmoqda — biroz kuting, şoşilmang.";
+  std::string line = "Darslaringiz yuklanmoqda…";
+  if (!scorer_progress_.empty()) line += " " + scorer_progress_;
+  return line;
+}
+
+// Shared markup: tappable Bulbulcha + a quote, plus the REAL progress only
+// (a bar appears only when the engine reported an actual percent).
+void loading_game_html(std::string& html, bool compact) {
+  double now = emscripten_get_now();
+  note_progress(now);
+  html += "<div class=\"loading-game" + std::string(compact ? " compact" : "") + "\">";
+  html += "<button class=\"bulbul-btn\" data-action=\"bulbul\" aria-label=\"Bulbulcha\">" +
+          mascot_svg(loading_mood(now)) + "</button>";
+  html += "<p class=\"quote\">" + esc(current_quote()) + "</p>";
+  html += "</div>";
+  if (!scorer_progress_.empty())
+    html += "<div class=\"bar\" aria-hidden=\"true\"><i style=\"width:" + esc(scorer_progress_) + "\"></i></div>";
+  html += "<p class=\"status" + std::string(loading_frozen(now) ? " waiting" : "") + "\">" +
+          esc(loading_status_line(now)) + "</p>";
+}
+
+void update_welcome_loading_dom() {
+  // Welcome has a name input, so the tick updates only the quote + mascot
+  // instead of re-rendering the section (which would replace the input).
+  double now = emscripten_get_now();
+  val document = val::global("document");
+  val q = document.call<val>("querySelector", std::string(".loading-game .quote"));
+  if (!q.isNull() && !q.isUndefined()) {
+    q.set("textContent", current_quote());
+    val m = document.call<val>("querySelector", std::string(".loading-game .mascot"));
+    if (!m.isNull() && !m.isUndefined()) m.set("className", std::string("mascot mood-") + loading_mood(now));
+  }
 }
 
 void clear_verdict() {
@@ -697,6 +819,7 @@ void render_welcome(std::string& html) {
           "maxlength=\"20\" value=\"" + esc(name_) + "\" autocomplete=\"off\" "
           "placeholder=\"Oʻquvchi\"></label>";
   html += "<button class=\"btn primary big\" data-action=\"welcome_done\">Tanishuvni boshlash</button>";
+  if (loading_active()) loading_game_html(html, true);
   html += "<p class=\"small\">Darslaringiz shu paytda yuklanadi — siz esa savollarga javob berasiz.</p>";
   html += "</section>";
 }
@@ -802,11 +925,7 @@ void render_roadmap(std::string& html) {
   if (onboarding) {
     if (!scorer_ready_) {
       html += "<button class=\"btn primary big\" data-action=\"onboarding_start\" disabled>Darslaringiz yuklanmoqda…</button>";
-      html += "<div class=\"bar\" aria-hidden=\"true\"><i style=\"width:" +
-              (scorer_progress_.empty() ? std::string("15%") : esc(scorer_progress_)) + "\"></i></div>";
-      html += "<p class=\"status\">Darslaringiz yuklanmoqda…" +
-              (scorer_progress_.empty() ? "" : " " + esc(scorer_progress_)) +
-              " <span class=\"small\">(faqat bir marta)</span></p>";
+      loading_game_html(html, false);
       if (!scorer_error_.empty()) {
         html += "<p class=\"status\">Darslar yuklanmadi — qayta urinib koʼring</p>";
         html += "<button class=\"btn\" data-action=\"retry_scorer\">Qayta urinish</button>";
@@ -898,14 +1017,11 @@ void render_home(std::string& html) {
   if (!goal_.empty() && deck_idx_ != 0)
     html += "<p class=\"small\">Maqsad: " + esc(deck_title()) + "</p>";
   if (!scorer_ready_) {
+    loading_game_html(html, true);
     if (!scorer_error_.empty()) {
       html += "<p class=\"status\">Darslar yuklanmadi — qayta urinib koʼring</p>";
       html += "<button class=\"btn\" data-action=\"retry_scorer\">Qayta urinish</button>";
       if (debug_) html += "<p class=\"status\">" + esc(scorer_error_) + "</p>";
-    } else {
-      html += "<p class=\"status\">Darslaringiz yuklanmoqda…";
-      if (!scorer_progress_.empty()) html += " " + esc(scorer_progress_);
-      html += " <span class=\"small\">(faqat bir marta yuklanadi)</span></p>";
     }
   }
   html += "<button class=\"btn ghost\" data-action=\"roadmap\">Yoʼl xaritasi</button>";
@@ -1114,14 +1230,11 @@ void render_card(std::string& html) {
   html += "</nav>";
 
   if (!scorer_ready_) {
+    loading_game_html(html, true);
     if (!scorer_error_.empty()) {
       html += "<p class=\"status\">Darslar yuklanmadi — qayta urinib koʼring</p>";
       html += "<button class=\"btn\" data-action=\"retry_scorer\">Qayta urinish</button>";
       if (debug_) html += "<p class=\"status\">" + esc(scorer_error_) + "</p>";
-    } else {
-      html += "<p class=\"status\">Darslaringiz yuklanmoqda…";
-      if (!scorer_progress_.empty()) html += " " + esc(scorer_progress_);
-      html += "</p>";
     }
   }
 
@@ -1382,7 +1495,22 @@ EMSCRIPTEN_KEEPALIVE void sp_set_scorer_ready(int threads) {
   scorer_ready_ = true;
   scorer_error_.clear();
   scorer_progress_.clear();
+  loading_started_ = -1;
+  progress_changed_ = -1;
+  last_progress_seen_.clear();
   render_if_not_typing();
+}
+
+// Called by glue every ~2.2 s: while something is still downloading, rotate
+// Bulbulcha's quote (never repeating one before all have been shown) and keep
+// the loading mood alive — or switch to the calm "waiting" mood when real
+// progress has not moved for 4 s.
+EMSCRIPTEN_KEEPALIVE void sp_loading_tick() {
+  if (phrases_.empty() || !loading_active()) return;
+  if (screen_ == Screen::Profile || screen_ == Screen::Quiz || screen_ == Screen::Setup) return;
+  advance_quote();
+  if (screen_ == Screen::Welcome) update_welcome_loading_dom();
+  else render();
 }
 
 EMSCRIPTEN_KEEPALIVE void sp_set_scorer_progress(const char* text) {
@@ -1623,6 +1751,14 @@ EMSCRIPTEN_KEEPALIVE void sp_action(const char* action) {
   }
   if (a == "welcome_done") {
     start_quiz();
+    return;
+  }
+  if (a == "bulbul") {
+    advance_quote();
+    last_tap_ = emscripten_get_now();
+    js_sfx("close");   // soft tick through the one audio engine
+    if (screen_ == Screen::Welcome) update_welcome_loading_dom();
+    else render();
     return;
   }
   if (a == "roadmap") {

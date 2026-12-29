@@ -26,6 +26,7 @@ projects/spontalearn/
 ├── module-beginner-ladder.md        beginner deck, listening cards, slow audio,
 │                                    calibration, onboarding, habit design [module-design]
 ├── module-audio-engine.md           one audio engine, sound probe, no silent failures [module-design]
+├── module-loading-game.md           Bulbulcha loading game, quote rotation, real progress [module-design]
 ├── module-motivation.md             streak, stars, sfx, mascot, feedback [module-design]
 ├── task-pronunciation-research.md   model choice, settled          [task-spec, done]
 └── task-client-stack.md             first-slice stack proof        [task-spec, draft]
@@ -33,6 +34,10 @@ projects/spontalearn/
 
 ## Decisions
 
+- **Loading is a Bulbulcha game, not a spinner.** Every wait surface shows a
+  tappable animated mascot + rotating quotes (13 lines, no repeat until all
+  shown) + only real progress, with a calm "waiting" mood after 4 s without
+  movement; reduced-motion respected. See `module-loading-game`.
 - **One audio engine; no silent playback failures.** All sound goes through a
   single WebAudio-buffer engine in `glue.js` (one HTMLAudio fallback, enforced
   by `check-content.sh`); tap failures show "Ovoz chiqmadi — yana bir marta

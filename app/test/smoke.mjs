@@ -5,7 +5,7 @@ const t = await setup({ startDeck: "clinic" });
 try {
   await t.goto();
   const home = await t.pageState();
-  for (const s of ["Klinikada", "Salom, Oʻquvchi!", "Daraja 1", "Oʼzlashtirildi: 0 / 10", "Bugun: 4 ta ibora", "~1 daqiqa", "Darslaringiz yuklanmoqda…", "faqat bir marta", "Yoʼl xaritasi", "Profil"]) {
+  for (const s of ["Klinikada", "Salom, Oʻquvchi!", "Daraja 1", "Oʼzlashtirildi: 0 / 10", "Bugun: 4 ta ibora", "~1 daqiqa", "Darslaringiz yuklanmoqda…", "Yoʼl xaritasi", "Profil"]) {
     if (!home.text.includes(s)) throw new Error("home missing " + JSON.stringify(s) + ": " + home.text);
   }
   const gated = await t.page.evaluate(() => document.querySelector('[data-action="start"]').disabled);

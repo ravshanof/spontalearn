@@ -32,8 +32,13 @@ await t.page.evaluateOnNewDocument(() => {
 const URL_ = t.base + "?debug=1";
 await t.page.goto(URL_, { waitUntil: "networkidle0" });
 await t.page.waitForSelector(".welcome");
-// The worker is stubbed in this test: declare the lessons ready once.
-await t.page.evaluate(() => window.__sp_ccall("sp_set_scorer_ready", null, ["number"], [1]));
+// The worker and audio engine are stubbed in this test: declare the lessons
+// ready and audio proven once (both are proven for real in audio.mjs and
+// loading.mjs with real clicks).
+await t.page.evaluate(() => {
+  window.__sp_ccall("sp_set_scorer_ready", null, ["number"], [1]);
+  window.__sp_ccall("sp_on_audio_ok", null, [], []);
+});
 
 // Injected verdicts go through the real WASM state machine, synchronously
 // inside one evaluate to keep 1000 histories fast.

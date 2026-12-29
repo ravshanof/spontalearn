@@ -85,13 +85,15 @@ try {
   const rm = await t.page.evaluate(() => ({
     steps: [...document.querySelectorAll(".path-list .step")].map((li) => ({ cls: li.className, text: li.textContent })),
     start: (() => { const b = document.querySelector('[data-action="onboarding_start"]'); return b ? { disabled: b.disabled, text: b.textContent } : null; })(),
+    game: !!document.querySelector(".loading-game .quote"),
     bar: !!document.querySelector(".bar i"),
   }));
   if (rm.steps.length !== 8) throw new Error("roadmap should list 8 decks, got " + rm.steps.length);
   if (!rm.steps[0].cls.includes("current") || !rm.steps[0].text.includes("Siz shu yerdan boshlaysiz")) throw new Error("roadmap current step wrong: " + JSON.stringify(rm.steps[0]));
   if (!rm.steps.some((s) => s.cls.includes("goal") && s.text.includes("Doʼkon"))) throw new Error("roadmap goal step missing: " + JSON.stringify(rm.steps));
   if (!rm.start || !rm.start.disabled || !rm.start.text.includes("Darslaringiz yuklanmoqda…")) throw new Error("start must be gated while loading: " + JSON.stringify(rm.start));
-  if (!rm.bar) throw new Error("loading bar missing");
+  if (!rm.game) throw new Error("loading game (Bulbulcha + quote) missing while waiting");
+  if (rm.bar) throw new Error("no progress bar may appear before the engine reports a real percent");
   const rmText = await text();
   if (!rmText.includes("Darslaringiz yuklanmoqda…")) throw new Error("loading copy missing on roadmap");
 

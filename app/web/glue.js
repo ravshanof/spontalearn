@@ -602,6 +602,10 @@
   };
 
   startWorker();
+  // Loading-game heartbeat: Bulbulcha rotates her quote while lessons download.
+  setInterval(() => {
+    if (mod) mod.ccall("sp_loading_tick", null, [], []);
+  }, 2200);
   const debug = new URLSearchParams(location.search).get("debug") === "1";
   Spontalearn().then(async (m) => {
     mod = m;
