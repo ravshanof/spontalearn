@@ -126,6 +126,17 @@ export async function setup({ fixtures = {}, url = null, startDeck = null } = {}
     args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--autoplay-policy=no-user-gesture-required"],
   });
   const page = await browser.newPage();
+  // Hermetic tests: the Telegram Mini App SDK comes from telegram.org in
+  // production; in tests answer with an empty script so no test needs the
+  // internet and a stubbed window.Telegram stays intact.
+  await page.setRequestInterception(true);
+  page.on("request", (req) => {
+    if (req.url().startsWith("https://telegram.org/")) {
+      req.respond({ status: 200, contentType: "text/javascript", body: "" }).catch(() => {});
+    } else {
+      req.continue().catch(() => {});
+    }
+  });
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));

@@ -2007,8 +2007,10 @@ EMSCRIPTEN_KEEPALIVE void sp_set_name(const char* name) {
   name_ = n;
   save_state();
   // On Welcome the input already shows the name; re-rendering mid-blur would
-  // replace the button before its click lands.
-  if (screen_ != Screen::Welcome) render();
+  // replace the button before its click lands. Only the Profile editor needs
+  // an immediate re-render; a blur that fires while another screen is being
+  // replaced must never re-enter render() (innerHTML throws mid-removal).
+  if (screen_ == Screen::Profile) render();
 }
 
 // Audio engine callbacks: a real playback succeeded / a tap-initiated one failed.

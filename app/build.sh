@@ -34,7 +34,7 @@ cp "$P/models/model.onnx" "$P/models/pronunciada-en.bin" dist/pronunciada/models
 
 # Versioned cache name: changes with every build, so a deploy never stays
 # stuck behind an old service-worker cache.
-VER=$( (cat dist/app.wasm dist/glue.js dist/worker.js dist/style.css dist/phrases.tsv 2>/dev/null | sha256sum | cut -c1-8) )
+VER=$( (cat dist/app.wasm dist/glue.js dist/worker.js dist/sw.js dist/index.html dist/style.css dist/phrases.tsv 2>/dev/null | sha256sum | cut -c1-8) )
 printf 'self.SPONTALEARN_CACHE = "spontalearn-shell-%s";\nself.SPONTALEARN_MODEL_CACHE = "spontalearn-model-v1";\n' "$VER" > dist/version.js
 .venv/bin/python tools/make_manifest.py dist
 

@@ -6,10 +6,16 @@ import { setup, wavBase64 } from "./harness.mjs";
 const t = await setup();
 await t.page.evaluateOnNewDocument(() => {
   window.__tg = [];
-  window.Telegram = { WebApp: { HapticFeedback: {
+  const stub = { WebApp: { platform: "ios", HapticFeedback: {
     impactOccurred: (k) => window.__tg.push("impact:" + k),
     notificationOccurred: (k) => window.__tg.push("notify:" + k),
   } } };
+  // Keep the simulated Telegram client even though the real SDK script loads.
+  Object.defineProperty(window, "Telegram", {
+    configurable: true,
+    get: () => stub,
+    set: () => {},
+  });
 });
 try {
   await t.page.goto(t.base, { waitUntil: "networkidle0" });

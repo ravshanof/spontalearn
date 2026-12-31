@@ -21,15 +21,30 @@ const CORE = [
 ];
 
 async function putFile(cache, file) {
-  const r = await fetch(file, { cache: "reload" });
-  if (!r.ok) throw new Error("cache fetch failed: " + file + " " + r.status);
-  const buf = await r.arrayBuffer();
-  await cache.put(file, new Response(buf, {
-    headers: {
-      "content-type": r.headers.get("content-type") || "application/octet-stream",
-      "content-length": String(buf.byteLength),
-    },
-  }));
+  // A stalled connection must never freeze the warm-up loop: abort and retry
+  // once, then let the caller move on (the next activation resumes the rest).
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    try {
+      const r = await fetch(file, { cache: "reload", signal: ctrl.signal });
+      if (!r.ok) throw new Error("cache fetch failed: " + file + " " + r.status);
+      const buf = await r.arrayBuffer();
+      await cache.put(file, new Response(buf, {
+        headers: {
+          "content-type": r.headers.get("content-type") || "application/octet-stream",
+          "content-length": String(buf.byteLength),
+        },
+      }));
+      clearTimeout(timer);
+      return;
+    } catch (e) {
+      lastErr = e;
+      clearTimeout(timer);
+    }
+  }
+  throw lastErr;
 }
 
 self.addEventListener("install", (event) => {
@@ -59,11 +74,19 @@ async function warmUp() {
       return 2;
     };
     const ordered = files.slice().sort((a, b) => rank(a) - rank(b));
-    for (const file of ordered) {
-      if (CORE.includes(file)) continue;
-      if (await cache.match(file, { ignoreSearch: true })) continue;
-      try { await putFile(cache, file); } catch (e) {}
-    }
+    // Four small lanes keep the warm-up quick without starving the first paint.
+    let next = 0;
+    const lane = async () => {
+      while (next < ordered.length) {
+        const file = ordered[next++];
+        if (CORE.includes(file)) continue;
+        try {
+          if (await cache.match(file, { ignoreSearch: true })) continue;
+          await putFile(cache, file);
+        } catch (e) {}
+      }
+    };
+    await Promise.all([lane(), lane(), lane(), lane()]);
   } catch (e) {}
 }
 

@@ -345,10 +345,25 @@
   window.__spAudio = audio;   // test/debug hook: engine diagnostics and buffer map
   audio.prefetch(SFX.map((n) => "audio/sfx/" + n + ".mp3"));
 
+  // Telegram Mini App: tell the client we are ready and ask for full height.
+  // If the SDK is unavailable (offline, plain browser), this is a no-op.
+  (function telegramReady() {
+    try {
+      const tg = window.Telegram && window.Telegram.WebApp;
+      if (!tg) return;
+      if (typeof tg.ready === "function") tg.ready();
+      if (typeof tg.expand === "function") tg.expand();
+    } catch (e) {}
+  })();
+
   function telegramHaptic(kind) {
     try {
       const tg = window.Telegram && window.Telegram.WebApp;
-      const h = tg && tg.HapticFeedback;
+      // Outside a Telegram client the SDK script still loads and exposes the
+      // HapticFeedback object, but its calls go nowhere; only use it when the
+      // client identifies itself.
+      if (!tg || !tg.platform || tg.platform === "unknown") return false;
+      const h = tg.HapticFeedback;
       if (!h) return false;
       if (kind === 1) { h.notificationOccurred("success"); h.impactOccurred("medium"); }
       else if (kind === 2) { h.impactOccurred("soft"); }
