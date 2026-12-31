@@ -1,0 +1,113 @@
+lp-ship-sheep	ship	Kema	1	start	listen	ship|sheep	1
+hi	Hi!	Salom!	1	start	say		1
+lp-bad-bed	bad	Yomon	1	start	listen	bad|bed	1
+please	Please.	Iltimos.	1	start	say		1
+lp-west-vest	west	Ğarb	1	start	listen	west|vest	1
+sorry	Sorry.	Keçirasiz.	1	start	say		1
+lp-three-tree	three	Uç	1	start	listen	three|tree	1
+yes	Yes.	Ha.	1	start	say		1
+lp-fan-van	fan	Ventilyator	1	start	listen	fan|van	1
+no	No.	Yoʼq.	1	start	say		1
+lp-pin-bin	pin	Nina	1	start	listen	pin|bin	1
+water-please	Water, please.	Suv, iltimos.	1	start	say		1
+good-night	Good night.	Xayrli tun.	1	start	say		1
+good-morning	Good morning.	Xayrli tong.	1	clinic	say		1
+baby-fever	My baby has a fever.	Bolamning isitmasi bor.	2	clinic	say		0
+he-is-coughing	He is coughing.	U yötalmoqda.	2	clinic	say		1
+need-doctor	I need a doctor.	Menga şifokor kerak.	1	clinic	say		0
+where-pharmacy	Where is the pharmacy?	Dorixona qayerda?	2	clinic	say		0
+how-much	How much is this?	Bu qança turadi?	1	clinic	say		0
+have-appointment	We have an appointment.	Bizda qabul bor.	3	clinic	say		0
+please-help	Please help me.	Iltimos, menga yordam bering.	2	clinic	say		1
+baby-in-pain	The baby is in pain.	Bolamning bir yeri oğriyapti.	3	clinic	say		0
+thank-you	Thank you.	Rahmat.	1	clinic	say		1
+ph-hello	Hello.	Salom.	1	pharmacy	say		1
+ph-thank-you	Thank you very much.	Katta rahmat.	1	pharmacy	say		0
+ph-painkiller	I need painkillers.	Menga oğriq dorisi kerak.	1	pharmacy	say		1
+ph-cough-medicine	Do you have cough medicine?	Sizda yötalga qarşi dori bormi?	1	pharmacy	say		0
+ph-how-many-times	How many times a day?	Kuniga neça marta?	1	pharmacy	say		0
+ph-for-my-baby	It is for my baby.	Bu bolam uçun.	2	pharmacy	say		0
+ph-prescription	Here is my prescription.	Mana retseptim.	2	pharmacy	say		0
+ph-three-days	I have had a fever for three days.	Uç kundan beri isitmam bor.	2	pharmacy	say		0
+ph-doctor-said	My doctor said to take this.	Şifokorim buni içişni aytdi.	2	pharmacy	say		0
+ph-after-food	Should I take it after food?	Buni ovqatdan keyin içsam boʼladimi?	2	pharmacy	say		0
+ph-allergic	I am allergic to penicillin.	Menda penitsillinga allergiya bor.	3	pharmacy	say		0
+ph-side-effects	Does it have any side effects?	Uning nojoʼya taʼsirlari bormi?	3	pharmacy	say		0
+ph-breastfeeding	I am breastfeeding.	Men bola emizmoqdaman.	3	pharmacy	say		1
+ph-another-pharmacy	Is there another pharmacy nearby?	Yaqin atrofda başqa dorixona bormi?	3	pharmacy	say		0
+ph-keep-cold	Does it need to be kept in the fridge?	Buni muzlatgiçda saqlaş kerakmi?	3	pharmacy	say		0
+shop-how-much	How much is this?	Bu qança turadi?	1	shop	say		0
+shop-card	Can I pay by card?	Karta bilan toʼlasam boʼladimi?	1	shop	say		0
+shop-bag	Do you have a bag?	Sizda paket bormi?	1	shop	say		0
+shop-looking	I am just looking, thank you.	Men faqat qarayapman, rahmat.	1	shop	say		0
+shop-where-milk	Where is the milk?	Sut qayerda?	1	shop	say		0
+shop-fresh	Is this fresh?	Bu yangimi?	2	shop	say		1
+shop-kilo	One kilo, please.	Bir kilo, iltimos.	2	shop	say		1
+shop-cheaper	Is there a cheaper one?	Arzonroği bormi?	2	shop	say		0
+shop-receipt	Can I have a receipt?	Çek bera olasizmi?	2	shop	say		0
+shop-closed	What time do you close?	Soat neçada yopilasiz?	2	shop	say		0
+shop-discount	Is there a discount on this?	Bunga çegirma bormi?	3	shop	say		0
+shop-size	Do you have this in a bigger size?	Bu kattaroq razmerda bormi?	3	shop	say		0
+shop-return	Can I return it if it does not fit?	Mos kelmasa, qaytara olamanmi?	3	shop	say		0
+shop-try	Can I try it on?	Kiyib koʼrsam boʼladimi?	3	shop	say		0
+shop-colour	Do you have this in another colour?	Buning boşqa rangi bormi?	3	shop	say		0
+sch-first-day	It is his first day at school.	Bu uning maktabdagi birinçi kuni.	1	school	say		0
+sch-teacher	Where is the teacher?	Öqituvçi qayerda?	1	school	say		0
+sch-name	His name is Ali.	Uning ismi Ali.	1	school	say		0
+sch-lunch	Here is his lunch.	Mana uning tuşligi.	1	school	say		0
+sch-pickup	I am here to pick up my son.	Men oğlimni olib ketgani keldim.	1	school	say		0
+sch-absent	He was sick yesterday.	U keça kasal edi.	2	school	say		0
+sch-homework	Is there any homework?	Uyga vazifa bormi?	2	school	say		0
+sch-early	He needs to leave early today.	U bugun erta ketişi kerak.	2	school	say		0
+sch-late	Sorry, we are late.	Keçirasiz, biz keçikdik.	2	school	say		0
+sch-allergy	He is allergic to nuts.	Uning yongʼoqqa allergiyasi bor.	2	school	say		0
+sch-bully	Someone is bothering him.	Kimdir uni bezovta qilyapti.	3	school	say		0
+sch-progress	How is he doing in class?	U sinfda qanday oʼqiyapti?	3	school	say		0
+sch-meeting	When is the parent meeting?	Ota-onalar yigişi qaçonda?	3	school	say		0
+sch-lunchbox	He forgot his lunch box.	U tuşlik qutisini unutib qoldirdi.	3	school	say		0
+sch-contact	Please call me if anything happens.	Biror narsa boʼlsa, iltimos, menga qoʼngʼiroq qiling.	3	school	say		0
+play-here	Can my son play here?	Oğlim bu yerda oʼynasa boʼladimi?	1	playground	say		0
+play-turn	Wait for your turn.	Navbatingni kut.	1	playground	say		0
+play-careful	Be careful!	Ehtiyot boʼl!	1	playground	say		1
+play-nice-meet	Nice to meet you.	Tanişganimizdan xurşandman.	1	playground	say		0
+play-age	How old is your child?	Farzandingiz neça yaşda?	1	playground	say		0
+play-name	What is your name?	Ismingiz nima?	2	playground	say		0
+play-together	Let's play together.	Keling, birga oʼynaymiz.	2	playground	say		1
+play-shy	He is a little shy.	U biroz uyaltir.	2	playground	say		0
+play-push	Please do not push.	Iltimos, itarmang.	2	playground	say		0
+play-which	Which one is your child?	Qaysi biri sizning farzandingiz?	2	playground	say		0
+play-tired	We should go home, he is tired.	Uyga ketişimiz kerak, u çarçadi.	3	playground	say		0
+play-water	Would you like some water?	Bir oz suv istaysizmi?	3	playground	say		0
+play-fell	He fell down. Is he okay?	U yiqildi. Yaxşimi?	3	playground	say		0
+play-toys	We share the toys.	Biz oʼyinçoqlarni boʼlişamiz.	3	playground	say		0
+play-tomorrow	See you tomorrow!	Ertaga koʼrişgunça!	3	playground	say		1
+bus-city	Does this bus go to the city centre?	Bu avtobus şahar markaziga boradimi?	1	transport	say		0
+bus-stop	Where is the bus stop?	Avtobus bekati qayerda?	1	transport	say		0
+bus-ticket	One ticket, please.	Bitta çipta, iltimos.	1	transport	say		1
+bus-airport	How much to the airport?	Aeroportga qança?	1	transport	say		0
+bus-stop-here	Please stop here.	Iltimos, şu yerda toʼxtang.	1	transport	say		1
+bus-card	Do you take cards?	Karta qabul qilasizmi?	2	transport	say		0
+bus-how-long	How long does it take?	Qança vaqt ketadi?	2	transport	say		0
+bus-transfer	Do I need to change buses?	Avtobusni almaştirişim kerakmi?	2	transport	say		0
+bus-late	Is the bus late?	Avtobus keçikyaptimi?	2	transport	say		0
+bus-walk	I want to walk.	Men piyoda yurişni xohlayman.	2	transport	say		0
+bus-turn	Turn left at the traffic light.	Svetoforda çapga buriling.	3	transport	say		0
+bus-route	Which line goes to the hospital?	Qaysi yoʼnaliş kasalxonaga boradi?	3	transport	say		0
+bus-stroller	Is there a lift for the buggy?	Aravça uçun lift bormi?	3	transport	say		0
+bus-missed	I think I missed my stop.	Men bekatimni oʼtkazib yubordim.	3	transport	say		0
+bus-last	The last bus leaves at ten.	Soʼnggi avtobus soat oʼnda joʼnaydi.	3	transport	say		0
+nb-hi	Hi, I am your new neighbour.	Salom, men sizning yangi qoʼşningizman.	1	neighbours	say		0
+nb-moved	We moved in last week.	Biz oʼtgan hafta koʼçib keldik.	1	neighbours	say		0
+nb-help	Can you help me?	Menga yordam bera olasizmi?	1	neighbours	say		0
+nb-package	This package is for you.	Bu posilka sizga.	1	neighbours	say		0
+nb-welcome	Welcome to the building!	Binomizga xoş kelibsiz!	1	neighbours	say		0
+nb-wifi	Do you know the Wi-Fi password?	Wi-Fi parolini bilasizmi?	2	neighbours	say		0
+nb-noise	Sorry for the noise.	Şovqin uçun keçirasiz.	2	neighbours	say		0
+nb-sugar	Can I borrow a little sugar?	Bir oz şakar qarzga olsam boʼladimi?	2	neighbours	say		0
+nb-trash	What day is trash day?	Axlat qaysi kuni çiqariladi?	2	neighbours	say		0
+nb-tea	Would you like to come over for tea?	Çoyga kelmoqçimisiz?	2	neighbours	say		0
+nb-heater	My heater is not working.	Mening istiğiçim işlamayapti.	3	neighbours	say		0
+nb-car	Is this your car?	Bu sizning maşinangizmi?	3	neighbours	say		0
+nb-door	Please close the main door at night.	Keçasi asosiy eşikni yopib qoʼying.	3	neighbours	say		0
+nb-locked	I locked myself out.	Men eşikni yopib, taşqarida qoldim.	3	neighbours	say		0
+nb-numbers	Let's exchange phone numbers.	Telefon raqamlarimizni almaştirib olamiz.	3	neighbours	say		0
